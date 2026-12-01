@@ -1,4 +1,4 @@
-import { ref, computed } from "vue";
+import { ref } from "vue";
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 
 export const trackProcesses = async () => {

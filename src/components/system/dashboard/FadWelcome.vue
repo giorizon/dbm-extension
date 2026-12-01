@@ -179,7 +179,7 @@ const fetchCitizenCharterReport = async () => {
   }
 };
 
-
+/*
 const goToAddScoreboardFADinternal = (item) => {
  
   router.push({
@@ -222,7 +222,7 @@ const goToAddScoreboardFADcitizencharter = (item) => {
     }
   });
 };
-
+ */
 const goToAddScoreboard = (item) => {
   
   if(item.report_source=='Internal Report'){

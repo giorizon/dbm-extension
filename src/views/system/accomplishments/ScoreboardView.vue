@@ -1,10 +1,23 @@
 <script setup>
 import ScoreboardTable from '@/components/system/accomplishments/scoreboard/ScoreboardTable.vue'
+import ScoreboardTableFad from '@/components/system/accomplishments/scoreboard/ScoreboardTableFad.vue'
 import SideNavigation from '@/components/layout/navigation/SideNavigation.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { ref } from 'vue'
-
+import { ref, computed } from 'vue'
+import { useAuthUserStore } from '@/stores/authUser'
+const authStore = useAuthUserStore()
 const isDrawerVisible = ref(true)
+const userRole = computed(() => authStore.userRole)
+const SelectedForm = computed(() => {
+
+  if(userRole.value === 'FAD'){
+   
+     return ScoreboardTableFad;
+  }
+  else{
+     return ScoreboardTable;
+  }
+});
 </script>
 
 <template>
@@ -33,7 +46,7 @@ const isDrawerVisible = ref(true)
           <v-col cols="12">
             <v-card>
               <v-card-text>
-                <ScoreboardTable />
+                <SelectedForm />
               </v-card-text>
             </v-card>
           </v-col>

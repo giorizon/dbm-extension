@@ -70,7 +70,6 @@ const showError = (title, message) => {
   showErrorDialog.value = true
 }
 
-// 🛠️ Optimization: Shared Helper to generate and validate timestamps (DRY)
 const getFormattedTimestamp = () => {
   if (!formData.value.dateForwarded) {
     showError("Date Forwarded is empty", "Please select a valid date before continuing.")
@@ -422,7 +421,7 @@ onMounted(() => {
       </v-dialog>
       
         <v-row v-if="prescribedPeriodValues.length !== 0">
-          <v-col v-for="(value, _) in prescribedPeriodValues" :key="value.prescribed_periods_id">
+          <v-col v-for="(value, ) in prescribedPeriodValues" :key="value.prescribed_periods_id">
             <ScoreboardFormDialog 
               @form-submitted="handleDialogFormSubmit"
               :report="value.report"
