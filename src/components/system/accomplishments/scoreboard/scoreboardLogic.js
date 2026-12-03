@@ -248,6 +248,10 @@ const fetchStaff = async () => {
     console.error('Unexpected error fetching staff:', err);
   }
 };
+
+const setLevel = async () => {
+
+}
   onMounted(() => {
     fetchUserDivisionId()
     fetchLoggedInUser()
@@ -281,6 +285,7 @@ const fetchStaff = async () => {
     staffList,
     insertReleasingFad,
     requiredValidator,
-    trackProcess
+    trackProcess,
+    setLevel
   }
 }

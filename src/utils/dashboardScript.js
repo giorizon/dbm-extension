@@ -70,6 +70,24 @@ export const fetchPendingFad = async (userUUID) => {
     return [];
   } 
 };
+export const fetchPendingFadSecretary = async () => {
+  try {
+    const { data, error } = await supabase
+      .from('view_fad_pending_process') 
+      .select('*')
+      .eq('level', 'Secretary'); 
+
+    if (error) {
+      console.error("❌ Error fetching scoreboard data:", error);
+      return [];
+    }
+
+    return data; 
+  } catch (err) {
+    console.error("❌ Unexpected error fetching Supporting Services data:", err);
+    return [];
+  } 
+};
 export const approvalHeaders = [
   { title: 'DMS Ref No.', key: 'dms_reference_number' },
   { title: 'DMS Title', key: 'dms_title' },

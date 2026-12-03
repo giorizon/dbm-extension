@@ -1,6 +1,9 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
+import {
+    fetchPendingFadSecretary
+ } from '@/utils/dashboardScript';
 import '@/assets/dashboard.css';
 
 const activeRow = ref('row1');
@@ -8,6 +11,8 @@ const userUUID = ref(null);
 const scoreboardData = ref([]);
 const loading = ref(true);
 const tdId = ref(null);
+const PendingFadData = ref([]);
+const fadtransactiontype = ref('');
 // ✅ Fetch the logged-in user
 const fetchLoggedInUser = async () => {
   const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -103,10 +108,62 @@ const goToAddScoreboard = (item) => {
     }
   });
 };
+const goToAddScoreboardFad = (item) => {
+  
+  if(item.report_source=='Internal Report'){
+     fadtransactiontype.value =  '/add-scoreboard-fad-internal'    
+  }
+  else if(item.report_source=='External Report'){
+      fadtransactiontype.value =  '/add-scoreboard-fad-external'    
+  }
+  else if(item.report_source=='Citizens Charter Report'){
+      fadtransactiontype.value =  '/add-scoreboard-fad-citizen-charter'    
+  }
+  else if(item.report_source=='Support Services Report'){
+      fadtransactiontype.value =  '/add-scoreboard-fad-support-services'    
+  }
+  else if(item.report_source=='External/Internal Report'){
+      fadtransactiontype.value =  '/add-scoreboard-fad-external-internal'    
+  }
+  else if(item.report_source=='Other Administrative Commitment Report'){
+      fadtransactiontype.value =  '/add-scoreboard-fad-administrative-commitment'    
+  }
+  router.push({
+    path: fadtransactiontype.value,
+    query: {
+      dms_reference_number: item.dms_reference_number,
+      date_received: item.date_received,
+      report: `${item.report}`, 
+      sub_unit: item.sub_unit,
+      scoreboard_id: item.scoreboard_id,
+      process_id: item.process_id
+    }
+  });
+};
+const fetchUserPendingFad = async () => {
+  const result = await fetchPendingFadSecretary();
+  console.log("👉 Current Rows fetched from Supabase:", result);
+  
+  //PendingFadData.value = result || []; 
 
+  PendingFadData.value = result.map(row => ({
+      dms_reference_number: row.dms_reference_number,
+      date_received: formatDate(row.date_received),
+      dms_title: row.dms_title,
+      report: row.report,
+      report_source: row.report_source,
+      status: row.status,
+      sub_unit: row.sub_unit,
+      owner_id: row.owner_id,
+      scoreboard_id: row.scoreboard_id,
+      process_id: row.process_id
+    }));
+
+};
 onMounted(async () => {
   await fetchLoggedInUser();
   await fetchScoreboardData();
+   await fetchUserPendingFad();
 });
 </script>
 <template>
@@ -172,37 +229,36 @@ onMounted(async () => {
                 <v-card>
                 <v-card-title>PENDING FAD DMS:</v-card-title>
                 <v-card-text>
-                  <v-data-table :items="releasedFAD" class="elevation-1">
-                <template v-slot:headers>
-                  <tr>
-                    <th>DMS Reference Number</th>
-                    <th>Date Received</th>
-                    <th>Name</th>
-                    <th>Type of Transaction</th>
-                    <th>DMS Title</th>
-                    <th>Action</th>
-                  </tr>
-                </template>
-                <template v-slot:body="{ items }">
-                  <tr v-for="item in items" :key="item.scoreboard_id">
-                    <td>{{ item.dms_reference_number }}</td>
-                    <td>{{ item.date_received }}</td>
-                    <td>{{ item.name }}</td>
-                    <td>{{ item.type_of_transaction }}</td>
-                    <td>{{ item.dms_title }}</td>
-                    <td>
-                      <v-btn 
-                        color="primary" 
-                        size="small" 
-                        class="me-2" 
-                        @click="goToFadreleasing(item)"
-                      >
-                        Accept
-                      </v-btn>
-                      </td>
-                  </tr>
-                </template>
-              </v-data-table>
+              <v-data-table :items="PendingFadData" class="elevation-1">
+                    <template v-slot:headers>
+                      <tr>
+                        <th>DMS Reference Number</th>
+                        <th>Report</th>
+                        <th>Date Received</th>
+                        <th>Transaction Type</th>
+                        <th>Action</th>
+                      </tr>
+                    </template>
+
+                    <template v-slot:body="{ items }">
+                     
+                      <tr v-for="item in items" :key="item.dms_reference_number">
+                        <td>{{ item.dms_reference_number }}</td>
+                        <td>{{ item.report }}</td>
+                        <td>{{ item.date_received }}</td>
+                        <td>{{ item.report_source }}</td>
+                        <td>
+                          <v-btn 
+                            color="primary" 
+                            size="small" 
+                            @click="goToAddScoreboardFad(item)"
+                          >
+                            Accept
+                          </v-btn>
+                        </td>
+                      </tr>
+                    </template>
+                  </v-data-table>
                 </v-card-text>
                 </v-card>
             </v-container>

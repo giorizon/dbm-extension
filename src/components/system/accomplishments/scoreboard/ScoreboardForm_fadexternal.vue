@@ -26,6 +26,7 @@ const showEndProcessDialog = ref(false)
 const showErrorDialog = ref(false)
 const errorDialogTitle = ref("")
 const errorDialogMessage = ref("")
+const level = ref("")
 
 // Data Storage Refs
 const downtimeValue = ref(null)
@@ -131,8 +132,20 @@ const fetchProcessOwners = async () => {
   if (!error && data) {
     processOwners.value = data.map(user => ({
       id: user.id,
-      name: `${user.pos} - ${user.firstname} ${user.lastname}`.trim()
+      name: `${user.pos} - ${user.firstname} ${user.lastname}`.trim(),
+      pos_id: user.pos_id
     }))
+  }
+}
+const handleOwnerSelect = (selectedId) => {
+  const selectedOwner = processOwners.value.find((owner) => owner.id === selectedId)
+  const posId = selectedOwner?.pos_id ?? null
+  if(posId === 5 || posId === 4)
+  {
+    level.value = 'Secretary';
+  }
+  else{
+      level.value = '';
   }
 }
 
@@ -194,7 +207,8 @@ const handleFormSubmit = async () => {
         owner_id: cleanOwnerId ?? null,
         sub_unit_id: cleanSubUnitId ?? null,
         from_id: userUUID.value,
-        remark: formData.value.remark ?? null
+        remark: formData.value.remark ?? null,
+        level: level.value ?? ''
       }])
       .throwOnError()
 
@@ -385,6 +399,7 @@ onMounted(() => {
               :rules="[requiredValidator]"
               outlined
               v-model="formData.particulars.staffID"
+              @update:model-value="handleOwnerSelect"
             />
           </v-col>
         </v-row>

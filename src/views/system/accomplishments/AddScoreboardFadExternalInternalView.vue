@@ -1,5 +1,5 @@
 <script setup>
-import ScoreboardForm_fadcitizencharter from '@/components/system/accomplishments/scoreboard/ScoreboardForm_fadcitizencharter.vue'
+import ScoreboardForm from '@/components/system/accomplishments/scoreboard/ScoreboardForm_fadExternalInternal.vue'
 import SideNavigation from '@/components/layout/navigation/SideNavigation.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useRoute } from 'vue-router';
@@ -50,7 +50,7 @@ console.log("Scoreboard ID: ", scoreboardId.value);
             </span>
           </template>
         </v-card>
-        <ScoreboardForm_fadcitizencharter v-bind="formProps" />
+        <ScoreboardForm v-bind="formProps" />
 
       </v-container>
     

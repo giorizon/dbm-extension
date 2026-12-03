@@ -16,8 +16,8 @@ const {
 
 }= useScoreboardLogic();
 
-
-
+const isDialogVisible = ref(false)
+const recordToDelete = ref(null)
 
 const deleteSuccessDialog = ref(false)
 const deleteErrorDialog = ref(false)
@@ -27,7 +27,6 @@ const { formAction } = useScoreboardTable();
 const userUUID = ref(null);
 const userRole = ref(null);
 const search = ref("");
-const onConfirmDelete= ref(false);
 const scoreboardData = ref([]);
 const showDialog4 = ref(false);
 const isEditable = ref(false) 
@@ -413,7 +412,52 @@ const updateScoreboardFAD2 = async (item) => {
   downtimeValue.value = item.downtime_value;
   DowntimeType.value = item.downtime_type;
 };
+const archivedFAD = async (item) => {
+  recordToDelete.value = item
+  isDialogVisible.value = true
+}
 
+const onConfirmDelete = async () => {
+  alert(recordToDelete.value);
+  const idToArchive = recordToDelete.value
+
+  // Normalize in case an object is ever passed instead of a primitive ID
+  const cleanId =
+    idToArchive && typeof idToArchive === 'object'
+      ? (idToArchive.id ?? idToArchive.scoreboard_id ?? null)
+      : idToArchive
+
+  if (!cleanId) {
+    console.error('No valid ID provided to archive record.')
+    isDialogVisible.value = false
+    return
+  }
+  alert(cleanId);
+  try {
+    // 1. Update status in scoreboard_fad_process
+    const { error: processError } = await supabase
+      .from('scoreboard_fad_process')
+      .update({ status: 'Archived' })
+      .eq('scoreboard_id', cleanId)
+
+    if (processError) throw processError
+
+    // 2. Update status in scoreboard_receiving_fad
+    const { error: receivingError } = await supabase
+      .from('scoreboard_receiving_fad')
+      .update({ remark: 'Archived' })
+      .eq('id', cleanId)
+
+    if (receivingError) throw receivingError
+
+    isDialogVisible.value = false
+    recordToDelete.value = null
+
+  } catch (err) {
+    console.error('❌ Error archiving scoreboard record:', err)
+  }
+  isDialogVisible.value = false
+}
 watch(() => transactionID.value, fetchSubTypes);
 watch(() => ssID.value, fetchSupportServicesItems);
 onMounted(async () => {
@@ -469,6 +513,16 @@ onMounted(async () => {
                     >
                       <v-icon left>mdi-pencil</v-icon>
                       Edit
+                    </v-btn>
+                      <v-btn
+                      v-if="item.status?.toLowerCase() === 'pending'"
+                      color="red-darken-1"
+                      class="mr-2"
+                      size="small"
+                      @click="archivedFAD(item)"
+                    >
+                      <v-icon left>mdi-pencil</v-icon>
+                      Archive
                     </v-btn>
                   </td>
                     
@@ -611,7 +665,7 @@ onMounted(async () => {
         </v-card>
       </v-dialog>
   <ConfirmDialog v-model:is-dialog-visible="isDialogVisible"  
-    text="Are you sure you want to delete scoreboard record?" title="Delete Scoreboard"
+    text="Are you sure you want to archive scoreboard record?" title="Archive Scoreboard"
     @confirm="onConfirmDelete"></ConfirmDialog>
     <DeleteSuccessDialog 
       v-model="deleteSuccessDialog"
