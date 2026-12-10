@@ -15,6 +15,7 @@ import AddScoreBoardIndividualView from '@/views/system/accomplishments/AddScore
 import AddScoreBoardSuperovisorView from '@/views/system/accomplishments/AddScoreboardSupervisorView.vue'
 import AddScoreBoardDivisionView from '@/views/system/accomplishments/AddScoreboardDivision.vue'
 import AddScoreBoardSecretaryView from '@/views/system/accomplishments/AddScoreboardSecretary.vue'
+import AddScoreBoardSecretaryFadView from '@/views/system/accomplishments/AddScoreboardSecretaryFad.vue'
 import AddScoreBoardReleasingView from '@/views/system/accomplishments/AddScoreboardReleasing.vue'
 import AddScoreBoardReleasingFAD from '@/views/system/accomplishments/AddScoreboardReleasingFAD.vue'
 import AddScoreBoardFAD from '@/views/system/accomplishments/AddScoreboardFAD.vue'
@@ -85,6 +86,12 @@ export const routes = [
     path: '/add-scoreboard-secretary-level',
     name: 'add-scoreboard-secretery-level',
     component: AddScoreBoardSecretaryView,
+    meta: { requiresAuth: true }
+  },
+   {
+    path: '/add-scoreboard-secretary-fad',
+    name: 'add-scoreboard-secretery-fad',
+    component: AddScoreBoardSecretaryFadView,
     meta: { requiresAuth: true }
   },
   {

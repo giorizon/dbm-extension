@@ -234,15 +234,13 @@ const generateTable = async (isRecursive = false) => {
     year_ave
   };
   
- 
-  // 9. Conditional Router Block
   if (PMS_level.value === 'Senior BMS' || PMS_level.value === 'Supervising BMS') {
     if (assign_level.value === 'Individual') {
       tableContent2(computedPayload); // Appends the Technical Staff section
       
       assign_level.value = PMS_level.value; // Switch context to Supervisor/Senior
       
-      // ⚠️ CRITICAL: Add "await" and pass "true" to trigger a safe recursive pass
+   
       await generateTable(true); 
     }
     else {

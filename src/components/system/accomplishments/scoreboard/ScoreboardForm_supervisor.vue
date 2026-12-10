@@ -292,7 +292,7 @@ const handleFormSubmit = async () => {
         status: 'Pending',
         owner_id: selectedAssignee.value,
         from_id: userUUID.value,
-        level: 'Supervising BMS',
+        level: 'Division Chief',
         date_received: combinedDateTime,
         date_forwarded: null
       }])

@@ -88,7 +88,7 @@ const processQuarterData = async (quarter) => {
         .eq('level', assign_level.value)
         .eq('year', selectedYear.value)
         .eq('is_within_prescribed', true)
-        .eq('tot_id', id) // 🌟 Targets each specific ID in the loop
+        .eq('tot_id', id) 
     );
 
     // 2. Combine the overall query with the array of specific queries
@@ -283,7 +283,14 @@ const generateTable = async (isRecursive = false) => {
     else {
        tableContent3(computedPayload); 
     }
-  } else {
+  } 
+  else if(PMS_level.value === 'Division Chief' ){
+        alert("hello");
+     assign_level.value = 'dpcr'; 
+       tableContent(computedPayload);
+  } 
+  else {
+
     tableContent(computedPayload);
   }
 };

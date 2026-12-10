@@ -110,30 +110,12 @@ const goToAddScoreboard = (item) => {
 };
 const goToAddScoreboardFad = (item) => {
   
-  if(item.report_source=='Internal Report'){
-     fadtransactiontype.value =  '/add-scoreboard-fad-internal'    
-  }
-  else if(item.report_source=='External Report'){
-      fadtransactiontype.value =  '/add-scoreboard-fad-external'    
-  }
-  else if(item.report_source=='Citizens Charter Report'){
-      fadtransactiontype.value =  '/add-scoreboard-fad-citizen-charter'    
-  }
-  else if(item.report_source=='Support Services Report'){
-      fadtransactiontype.value =  '/add-scoreboard-fad-support-services'    
-  }
-  else if(item.report_source=='External/Internal Report'){
-      fadtransactiontype.value =  '/add-scoreboard-fad-external-internal'    
-  }
-  else if(item.report_source=='Other Administrative Commitment Report'){
-      fadtransactiontype.value =  '/add-scoreboard-fad-administrative-commitment'    
-  }
   router.push({
-    path: fadtransactiontype.value,
+    path: '/add-scoreboard-secretary-fad',
     query: {
       dms_reference_number: item.dms_reference_number,
       date_received: item.date_received,
-      report: `${item.report}`, 
+      report: item.report, 
       sub_unit: item.sub_unit,
       scoreboard_id: item.scoreboard_id,
       process_id: item.process_id
