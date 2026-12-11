@@ -183,6 +183,14 @@ const generateTable = async (isRecursive = false) => {
     // Reset layout arrays only on start
     totalRowsProcessed.value = 0;
     scoreboardData.value = [];
+    mt2Counts.value = { '1': {}, '2': {}, '3': {}, '4': {} };
+
+    if (PMS_level.value === 'Division Chief') {
+      assign_level.value = 'dpcr';
+    } else {
+      assign_level.value = 'ipcr';
+    }
+
   }
     
   console.log("User selected these quarters:", selectedQuarters.value);
@@ -286,7 +294,7 @@ const generateTable = async (isRecursive = false) => {
   } 
   else if(PMS_level.value === 'Division Chief' ){
      assign_level.value = 'dpcr'; 
-       tableContent(computedPayload);
+     tableContent(computedPayload);
   } 
   else {
     tableContent(computedPayload);
@@ -673,7 +681,7 @@ onMounted(async () => {
     <v-btn
       class="my-1 header-button"
       prepend-icon="mdi-file-chart"
-      @click="generateTable"
+      @click="generateTable(false)"
       color="green-darken-1"
     >
       Generate Table
