@@ -9,9 +9,10 @@ export const mainNav = [
 // 👉 Sub Navigations; Title, Icon, Subtitle, Redirect Path
 export const menuItemsNav1 = [
    ['Scoreboard Monitoring', 'mdi-developer-board', 'PMS Report', '/scoreboard-monitoring'],
-   ['Monitoring tool 1', 'mdi-developer-board', 'LGU Budget Review', '/monitoring-tool-one'],
-   ['Monitoring tool 2', 'mdi-developer-board', 'Requests for Budget Authorization and Variation', '/monitoring-tool-two'],
-   ['Monitoring tool 3', 'mdi-developer-board', 'Agency Performance Review', '/monitoring-tool-three']
+   ['Monitoring Tool 1', 'mdi-developer-board', 'LGU Budget Review', '/monitoring-tool-one'],
+   ['Monitoring Tool 2', 'mdi-developer-board', 'Requests for Budget Authorization and Variation', '/monitoring-tool-two'],
+   ['Monitoring Tool 3', 'mdi-developer-board', 'Agency Performance Review', '/monitoring-tool-three'],
+   ['Monitoring Tool 11', 'mdi-developer-board', 'Effective and Efficient Delivery of Other Technical Services', '/monitoring-tool-eleven']
  // ['Agency Name', 'mdi-office-building-cog', '', '/manage/agencies']
 ]
 export const menuItemsNav2 = [

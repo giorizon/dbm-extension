@@ -4,14 +4,7 @@ import monitoring from '@/components/system/accomplishments/monitoring-tool/moni
 import SideNavigation from '@/components/layout/navigation/SideNavigation.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 
-//import { useDisplay } from 'vuetify'
 import { ref} from 'vue'
-
-// Utilize pre-defined vue functions
-//const { mobile } = useDisplay()
-
-// Get user role
-
 const isDrawerVisible = ref(true)
 </script>
 

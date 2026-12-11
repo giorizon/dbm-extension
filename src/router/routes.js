@@ -25,6 +25,7 @@ import ScoreboardMonitoringView from '@/views/system/accomplishments/ScoreboardM
 import MonitoringToolOne from '@/views/system/accomplishments/MonitoringToolOne.vue'
 import MonitoringToolTwo from '@/views/system/accomplishments/MonitoringToolTwo.vue'
 import MonitoringToolThree from '@/views/system/accomplishments/MonitoringToolThree.vue'
+import MonitoringToolEleven from '@/views/system/accomplishments/MonitoringToolEleven.vue'
 import AddScoreBoardFadInternalView from '@/views/system/accomplishments/AddScoreBoardFadInternalView.vue'
 import AddScoreBoardFadExternalView from '@/views/system/accomplishments/AddScoreboardFadExternalView.vue'
 import AddScoreBoardFadCitizenCharterView from '@/views/system/accomplishments/AddScoreBoardFadCitizenCharterView.vue'
@@ -184,6 +185,14 @@ export const routes = [
     component: MonitoringToolThree,
     meta: { requiresAuth: true }
   },
+  {
+    path: '/monitoring-tool-eleven',
+    name: 'monitoring-tool-eleven',
+    component: MonitoringToolEleven,
+    meta: { requiresAuth: true }
+  },
+
+
   // Admin Pages
   {
     path: '/manage/user/roles',

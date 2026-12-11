@@ -285,12 +285,10 @@ const generateTable = async (isRecursive = false) => {
     }
   } 
   else if(PMS_level.value === 'Division Chief' ){
-        alert("hello");
      assign_level.value = 'dpcr'; 
        tableContent(computedPayload);
   } 
   else {
-
     tableContent(computedPayload);
   }
 };
