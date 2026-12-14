@@ -78,7 +78,6 @@ const processQuarterData = async (quarter) => {
   console.log("level", assign_level.value);
 
   try {
-    // 1. Map the tot_ids array into individual Supabase query promises
     const specificQueries = tot_ids.map(id => 
       supabase
         .from('view_mt2')

@@ -3,7 +3,6 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useAuthUserStore } from '@/stores/authUser'
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import "@/assets/css/scoreboardMonitoring.css";
-import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardReport";
 import {
   //formatDate,
  // formatTime,
@@ -29,30 +28,6 @@ import {
   ExtensionName,
   role_select
 } from '@/utils/scoreboardHelpers';
-
-const { 
-  exportToExcelMT1,
-  //printSection
-} = useScoreboardReport();
-
-const handleExportToExcel = () => {
- exportToExcelMT1(
-    from_date.value,
-    to_date.value,
-    selectedYearName.value,
-    scoreboardData.value,
-    {
-      individualName: individual_name.value,
-      pmsLevel: PMS_level.value,
-      divisionChief: divisionChief.value,
-      ardName: ARD_name.value,
-      ardPos: ARD_pos.value,
-      rdName: RD_name.value,
-      rdPos: RD_pos.value,
-      extensionName: ExtensionName.value
-    }
-  );
-};
 const authStore = useAuthUserStore()
 const userRole = computed(() => authStore.userRole);
 
@@ -74,6 +49,20 @@ const prescribedDay = ref(null);
 const PMS_level = ref('');
 const assign_level = ref('');
 const totalRowsProcessed = ref(0);
+const tot_ids = ['1', '18','7','19','16','17','46','48'];
+const mtCounts = ref({
+  '1': {},
+  '2': {},
+  '3': {},
+  '4': {}
+});
+const temp1 = ref(null);
+const temp2 = ref(null);
+const temp3 = ref(null);
+const temp4 = ref(null);
+const table2Smp = ref({ '1': '', '2': '', '3': '', '4': '' });
+const tempSemVal = ref({'1': '', '2': ' ', '3':''});
+
 watch(userRole, (newRole) => {
   if (newRole) {
     PMS_level.value = newRole === 'Technical' ? 'Individual' : newRole;
@@ -83,40 +72,77 @@ watch(userRole, (newRole) => {
   }
 }, { immediate: true });
 
-console.log('User Level is', PMS_level.value);
-assign_level.value = 'Individual';
-const processQuarterData = async (quarter) => {  //function for less than 35
+assign_level.value = 'ipcr';
+const processQuarterData = async (quarter) => {
+  console.log(`Running logic dynamically for: ${quarter}`);
+  console.log("level", assign_level.value);
+
+  try {
+    const specificQueries = tot_ids.map(id => 
+      supabase
+        .from('view_mt11')
+        .select('*', { count: 'exact', head: true }) 
+        .eq('quarter', quarter)
+        .eq('owner_id', userUUID.value)
+        .eq('level', assign_level.value)
+        .eq('year', selectedYear.value)
+        .eq('is_within_prescribed', true)
+        .eq('tot_id', id) 
+    );
+
+    // 2. Combine the overall query with the array of specific queries
+    const [allQueryResult, ...specificQueryResults] = await Promise.all([
+      supabase
+        .from('view_mt11')
+        .select('*', { count: 'exact', head: true }) 
+        .eq('quarter', quarter)
+        .eq('owner_id', userUUID.value)
+        .eq('level', assign_level.value)
+        .eq('year', selectedYear.value)
+        .eq('is_within_prescribed', true),
+      
+      ...specificQueries 
+    ]);
+
+    // 3. Error Check: Guard overall query
+    if (allQueryResult.error) throw allQueryResult.error;
+
+    // 4. Error Check: Loop through and verify no specific query failed
+    for (const res of specificQueryResults) {
+      if (res.error) throw res.error;
+    }
+
+    const overallCount = allQueryResult.count ?? 0;
+
+    // 5. Build an internal key-value map for this specific quarter
+    const quarterBreakdown = {};
+    tot_ids.forEach((id, index) => {
+      // The index matches perfectly with specificQueryResults array order
+      quarterBreakdown[id] = specificQueryResults[index].count ?? 0;
+    });
+
+    // 6. Save the breakdown to the reactive state
+    mtCounts.value[quarter] = quarterBreakdown;
+
+    console.log(`[Quarter ${quarter}] Overall: ${overallCount}`, quarterBreakdown);
+
+    return overallCount;
+
+  } catch (error) {
+    console.error(`Error fetching data for Quarter ${quarter}:`, error);
+    return 0;
+  }
+};
+const processQuarterData2 = async (quarter) => {  //function for less than and greater than 35
   console.log(`Running logic dynamically for: ${quarter}`);
   
-  const { data, error, count } = await supabase
-    .from('view_mt1')
+ const { data, error, count } = await supabase
+    .from('view_mt11')
     .select('*', { count: 'exact' }) 
     .eq('quarter', quarter)
     .eq('owner_id', userUUID.value)
     .eq('level', assign_level.value)
-    .eq('year', selectedYear.value)
-    .lt('forwarded_days', prescribedDay.value); 
-
-  if (error) {
-    console.error(`Error fetching data for ${quarter}:`, error);
-    return 0; 
-  }
-  
-  console.log(`Total rows found for ${quarter}:`, count);
-
-  return count; 
-};
-
-const processQuarterData2 = async (quarter) => {  //function for less than and greater than 35
-  console.log(`Running logic dynamically for: ${quarter}`);
-  
-  const { data, error, count } = await supabase
-    .from('view_mt1')
-    .select('*', { count: 'exact' }) 
-    .eq('quarter', quarter)
-    .eq('owner_id', userUUID.value)
-    .eq('year', selectedYear.value)
-    .eq('level', assign_level.value);
+    .eq('year', selectedYear.value);
 
   if (error) {
     console.error(`Error fetching data for ${quarter}:`, error);
@@ -133,10 +159,6 @@ const displayValue = (val) => {
   }
   return val;
 };
-
-const test = async () => {
-  alert("Under Construction...")
-}
 const generateTable = async (isRecursive = false) => {
  
   // 2. Identify if this is a true recursive loop or a fresh button click
@@ -160,13 +182,14 @@ const generateTable = async (isRecursive = false) => {
     // Reset layout arrays only on start
     totalRowsProcessed.value = 0;
     scoreboardData.value = [];
-  }
+    mtCounts.value = { '1': {}, '2': {}, '3': {}, '4': {} };
 
-  // 4. Set Prescribed Days (Runs on every pass matching current assign_level)
-  if (assign_level.value === 'Senior BMS' || assign_level.value === 'Supervising BMS') {
-    prescribedDay.value = 40;
-  } else if (assign_level.value === 'Individual') {
-    prescribedDay.value = 35;
+    if (PMS_level.value === 'Division Chief') {
+      assign_level.value = 'dpcr';
+    } else {
+      assign_level.value = 'ipcr';
+    }
+
   }
     
   console.log("User selected these quarters:", selectedQuarters.value);
@@ -178,28 +201,48 @@ const generateTable = async (isRecursive = false) => {
   for (const quarter of selectedQuarters.value) {
     const within_prescribed = await processQuarterData(quarter);
     const all_PMS = await processQuarterData2(quarter);
+
+    console.log(" HERE:  ", mtCounts.value);
+    
     quarterCounts[quarter] = within_prescribed; 
     quarterCounts2[quarter] = all_PMS; 
 
     totalRowsProcessed.value += all_PMS; // Accumulates nicely across calls now!
   }
 
-  // 6. Calculate Efficiency Metrics
   const metrics = {};
-  ['1', '2', '3', '4'].forEach(q => {
-    const within = quarterCounts[q];
-    const total = quarterCounts2[q];
 
-    if (!total || total === 0) {
-      metrics[q] = { efficiency: '', smp: '' };
+['1', '2', '3', '4'].forEach(q => {
+  const within = quarterCounts[q];
+  const total = quarterCounts2[q];
+
+  if (!total || total === 0) {
+    metrics[q] = { efficiency: '', smp: '' };
+  } else {
+    // 1. Calculate the raw percentage
+    const eff = (within / total) * 100;
+    
+    let smpScore = 1;
+    
+    if (eff >= 99) {
+      smpScore = 5;       
+    } else if (eff >= 98) {
+      smpScore = 4;       
+    } else if (eff >= 97) {
+      smpScore = 3;      
+    } else if (eff >= 50) {
+      smpScore = 2;      
     } else {
-      const eff = (within / total) * 100;
-      metrics[q] = {
-        efficiency: eff,
-        smp: eff === 100 ? 5 : 1 
-      };
+      smpScore = 1;       
     }
-  });
+
+    
+    metrics[q] = {
+      efficiency: eff, 
+      smp: smpScore 
+    };
+  }
+});
 
   const calculateAverage = (valuesArray) => {
     const validValues = valuesArray.filter(v => typeof v === 'number');
@@ -237,31 +280,26 @@ const generateTable = async (isRecursive = false) => {
     second_sem_ave,
     year_ave
   };
-  
+
   if (PMS_level.value === 'Senior BMS' || PMS_level.value === 'Supervising BMS') {
-    if (assign_level.value === 'Individual') {
-      tableContent2(computedPayload); // Appends the Technical Staff section
-      
-      assign_level.value = PMS_level.value; // Switch context to Supervisor/Senior
-      
-   
+    if (assign_level.value === 'ipcr') {
+      tableContent2(computedPayload); 
+      assign_level.value = 'spcr'; 
       await generateTable(true); 
     }
     else {
-       tableContent3(computedPayload); // Appends the Review Function section sequentially
+       tableContent3(computedPayload); 
     }
-  } else {
+  } 
+  else if(PMS_level.value === 'Division Chief' ){
+     assign_level.value = 'dpcr'; 
+     tableContent(computedPayload);
+  } 
+  else {
     tableContent(computedPayload);
   }
 };
-const formatPercent = (val) => {
-  if (val === 0 || val === '0' || !val) {
-    return ''; // Returns a clean empty space if it's zero or empty
-  }
-  return `${val}%`;
-};
 const tableContent = (dataPayload) => {
-  
   const { quarterCounts, quarterCounts2, metrics, first_sem_ave, second_sem_ave, year_ave } = dataPayload;
 
   scoreboardData.value.push(
@@ -270,7 +308,7 @@ const tableContent = (dataPayload) => {
       isBold: true 
     },
     {
-      particular: `Number of LGUs budgets reviewed within ${prescribedDay.value} calendar days (cd)`,
+      particular: `Number of requests with complete documents and comprehensive releases acted upon within the prescribed period`,
       q1_basis: quarterCounts['1'], q1_spms: '',
       q2_basis: quarterCounts['2'], q2_spms: '', 
       sem1_spms: '',
@@ -280,7 +318,87 @@ const tableContent = (dataPayload) => {
       allowEdit: true 
     },
     {
-      particular: `Number LGUs budgets reviewed within and beyond ${prescribedDay.value} cd`,
+      particular: `<strong>12 working hours</strong> shall be the precsribed period for Simple Transaction/s`,
+      q1_basis: mtCounts.value['1']['1'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['1'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['1'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['1'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: ` <strong>7.5 working days</strong> shall be the precsribed period for Authority to Purchase Motor Vehicle (APMV)`,
+      q1_basis: mtCounts.value['1']['18'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['18'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['18'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['18'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong> shall be the prescribed period for queries`,
+      q1_basis: mtCounts.value['1']['7'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['7'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['7'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['7'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong> shall be the prescribed period for reconsideration on the review of LGU Budget/s`,
+      q1_basis: mtCounts.value['1']['19'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['19'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['19'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['19'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong> shall be the prescribed period for lifting of LGU review findings`,
+      q1_basis: mtCounts.value['1']['16'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['16'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['16'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['16'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong> shall be the prescribed period for review of Corporate Operating Budget (COB)`,
+      q1_basis: mtCounts.value['1']['17'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['17'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['17'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['17'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong>shall be the prescribed period for Reply Document/Letter Due to Deficiency/ies`,
+      q1_basis: mtCounts.value['1']['46'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['46'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['46'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['46'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>3 working days</strong>shall be the prescribed period for Reply Document/Letter Due to Lacking Documentary Requirements`,
+      q1_basis: mtCounts.value['1']['48'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['48'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['48'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['48'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: `Number of requests with complete documents received and comprehensive releases due for the quarter`,
       q1_basis: quarterCounts2['1'], q1_spms: '',
       q2_basis: quarterCounts2['2'], q2_spms: '',
       sem1_spms: '',
@@ -290,69 +408,19 @@ const tableContent = (dataPayload) => {
       allowEdit: true 
     },
     {
+      particular: '',
+      customHeight: '20px' 
+    },
+    {
       particular: 'Rating on efficiency',
-      q1_basis: formatPercent(metrics['1'].efficiency), q1_spms: metrics['1'].smp,
-      q2_basis: formatPercent(metrics['2'].efficiency), q2_spms: metrics['2'].smp,
+      q1_basis: metrics['1'].efficiency+'%', q1_spms: metrics['1'].smp,
+      q2_basis: metrics['2'].efficiency+'%', q2_spms: metrics['2'].smp,
       sem1_spms: first_sem_ave,
-      q3_basis: formatPercent(metrics['3'].efficiency), q3_spms: metrics['3'].smp,
-      q4_basis: formatPercent(metrics['4'].efficiency), q4_spms: metrics['4'].smp,
-      sem2_spms: second_sem_ave, 
-      year_end_spms: year_ave,
-      isBold: true
-    },
-    {
-      particular: '',
-      customHeight: '20px' 
-    },
-    {
-      particular: 'Dimension: Quality',
-      isBold: true,
-      allowEdit: true 
-    },
-    {
-      particular: 'Number of CSM Forms rated satisfactory or better',
-      q1_basis: '', q1_spms: '',
-      q2_basis: '', q2_spms: '',
-      sem1_spms: '',
-      q3_basis: '', q3_spms: '',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      allowEdit: true 
-    },
-    {
-      particular: 'Number of Survey Forms rated (all)',
-      q1_basis: '', q1_spms: '',
-      q2_basis: '', q2_spms: '',
-      sem1_spms: '',
-      q3_basis: '', q3_spms: '',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      allowEdit: true 
-    },
-    {
-      particular: 'Rating on quality',
-      q1_basis:'', q1_spms: '',
-      q2_basis: '', q2_spms:'',
-      sem1_spms:'',
-      q3_basis: '', q3_spms:'',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      isBold: true,
-      allowEdit: true 
-    },
-    {
-      particular: '',
-      customHeight: '20px' 
-    },
-    {
-      particular: '',
-      customHeight: '20px' 
-    },
-    {
-      particular: 'AVERAGE RATING',
+      q3_basis: metrics['3'].efficiency+'%', q3_spms: metrics['3'].smp,
+      q4_basis: metrics['4'].efficiency+'%', q4_spms: metrics['4'].smp,
+      sem2_spms: second_sem_ave, year_end_spms: year_ave,
       isBold: true,
       isLarge: true,
-      allowEdit: true 
     }
   );
 };
@@ -370,8 +438,8 @@ const tableContent2 = (dataPayload) => {
       particular: 'Dimension: Efficiency',
       isBold: true 
     },
-    {
-      particular: `Number of LGUs budgets reviewed within ${prescribedDay.value} calendar days (cd)`,
+   {
+      particular: `Number of requests with complete documents and comprehensive releases acted upon within the prescribed period`,
       q1_basis: quarterCounts['1'], q1_spms: '',
       q2_basis: quarterCounts['2'], q2_spms: '', 
       sem1_spms: '',
@@ -381,7 +449,37 @@ const tableContent2 = (dataPayload) => {
       allowEdit: true 
     },
     {
-      particular: `Number LGUs budgets reviewed within and beyond ${prescribedDay.value} cd`,
+      particular: `<strong>9 working days</strong> shall be the prescribed period for highly technical transactions`,
+      q1_basis: mtCounts.value['1']['4'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['4'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['4'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['4'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: ` <strong>4 calendar days</strong> for payment for retirement and terminal leave benefits `,
+      q1_basis: mtCounts.value['1']['5'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['5'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['5'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['5'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: ` <strong>Comprehensive releases</strong>  acted upon within the prescribed period  `,
+      q1_basis: mtCounts.value['1']['24'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['24'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['24'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['24'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: `Number of requests with complete documents received and comprehensive releases due for the quarter`,
       q1_basis: quarterCounts2['1'], q1_spms: '',
       q2_basis: quarterCounts2['2'], q2_spms: '',
       sem1_spms: '',
@@ -391,12 +489,12 @@ const tableContent2 = (dataPayload) => {
       allowEdit: true 
     },
     {
-      particular: 'Rating on efficiency',
-      q1_basis: formatPercent(metrics['1'].efficiency), q1_spms: metrics['1'].smp,
-      q2_basis: formatPercent(metrics['2'].efficiency), q2_spms: metrics['2'].smp,
+      particular: 'Rating on efficiency(as specialist)',
+      q1_basis: metrics['1'].efficiency, q1_spms: metrics['1'].smp,
+      q2_basis: metrics['2'].efficiency, q2_spms: metrics['2'].smp,
       sem1_spms: first_sem_ave,
-      q3_basis: formatPercent(metrics['3'].efficiency), q3_spms: metrics['3'].smp,
-      q4_basis: formatPercent(metrics['4'].efficiency), q4_spms: metrics['4'].smp,
+      q3_basis: metrics['3'].efficiency, q3_spms: metrics['3'].smp,
+      q4_basis: metrics['4'].efficiency, q4_spms: metrics['4'].smp,
       sem2_spms: second_sem_ave, year_end_spms: year_ave,
       isBold: true
     },
@@ -404,62 +502,58 @@ const tableContent2 = (dataPayload) => {
       particular: '',
       customHeight: '20px' 
     },
-    {
-      particular: 'Dimension: Quality',
-      isBold: true,
-      allowEdit: true 
-    },
-    {
-      particular: 'Number of CSM Forms rated satisfactory or better',
-      q1_basis: '', q1_spms: '',
-      q2_basis: '', q2_spms: '',
-      sem1_spms: '',
-      q3_basis: '', q3_spms: '',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      allowEdit: true 
-    },
-    {
-      particular: 'Number of Survey Forms rated (all)',
-      q1_basis: '', q1_spms: '',
-      q2_basis: '', q2_spms: '',
-      sem1_spms: '',
-      q3_basis: '', q3_spms: '',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      allowEdit: true 
-    },
-    {
-      particular: 'Rating on quality',
-      q1_basis:'', q1_spms: '',
-      q2_basis: '', q2_spms:'',
-      sem1_spms:'',
-      q3_basis: '', q3_spms:'',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      isBold: true,
-      allowEdit: true 
-    },
-    {
-      particular: '',
-      customHeight: '20px' 
-    },
-    {
-      particular: 'Average Rating (as Technical Staff)',
-      isBold: true,
-      isLarge: true,
-      allowEdit: true 
-    },
+    
     {
       particular: '',
       customHeight: '20px' 
     },
   );
+  temp1.value = metrics['1'].efficiency;
+  temp2.value = metrics['2'].efficiency;
+  temp3.value = metrics['3'].efficiency;
+  temp4.value = metrics['4'].efficiency;  
+  table2Smp.value['1'] = metrics['1'].smp;
+  table2Smp.value['2'] = metrics['2'].smp;
+  table2Smp.value['3'] = metrics['3'].smp;
+  table2Smp.value['4'] = metrics['4'].smp;
+  tempSemVal.value['1'] = first_sem_ave;
+  tempSemVal.value['2'] = second_sem_ave;
+  tempSemVal.value['3'] = year_ave;
+
 };
 
 const tableContent3 = (dataPayload) => {
   const { quarterCounts, quarterCounts2, metrics, first_sem_ave, second_sem_ave, year_ave } = dataPayload;
+  const getSafeAverage = (val1, val2) => {
+      const num1 = val1 === '' || val1 === null ? 0 : Number(val1);
+      const num2 = val2 === '' || val2 === null ? 0 : Number(val2);
+      
+      // If both tables are empty for this quarter, return an empty string
+      if (val1 === '' && val2 === '') return ''; 
+      
+      // If one table is empty, don't divide by 2, just return the active table's value
+      if (val1 === '') return num2;
+      if (val2 === '') return num1;
 
+      // Standard Average formula: (A + B) / 2
+      return (num1 + num2) / 2;
+    };
+
+    // 📊 Calculate the true, safe averages across both tables
+    const aveQ1basis = getSafeAverage(temp1.value, metrics['1'].efficiency);
+    const aveQ2basis = getSafeAverage(temp2.value, metrics['2'].efficiency);
+    const aveQ3basis = getSafeAverage(temp3.value, metrics['3'].efficiency);
+    const aveQ4basis = getSafeAverage(temp4.value, metrics['4'].efficiency);
+
+    
+    const aveQ1smps = getSafeAverage(table2Smp.value['1'], metrics['1'].smp);
+    const aveQ2smps = getSafeAverage(table2Smp.value['2'], metrics['2'].smp);
+    const aveQ3smps = getSafeAverage(table2Smp.value['3'], metrics['3'].smp);
+    const aveQ4smps = getSafeAverage(table2Smp.value['4'], metrics['4'].smp);
+
+    const ave1stSem = getSafeAverage(first_sem_ave, tempSemVal.value['1']);
+    const ave2ndSem = getSafeAverage(second_sem_ave, tempSemVal.value['2']);
+    const aveYear = getSafeAverage(year_ave, tempSemVal.value['3']);
   scoreboardData.value.push(
     {
       particular: 'Review Function as ' + PMS_level.value + '',
@@ -470,8 +564,8 @@ const tableContent3 = (dataPayload) => {
       particular: 'Dimension: Efficiency',
       isBold: true 
     },
-    {
-      particular: `Number of LGUs budgets reviewed within ${prescribedDay.value} calendar days (cd)`,
+   {
+      particular: `Number of requests with complete documents and comprehensive releases acted upon within the prescribed period`,
       q1_basis: quarterCounts['1'], q1_spms: '',
       q2_basis: quarterCounts['2'], q2_spms: '', 
       sem1_spms: '',
@@ -481,7 +575,37 @@ const tableContent3 = (dataPayload) => {
       allowEdit: true 
     },
     {
-      particular: `Number LGUs budgets reviewed within and beyond ${prescribedDay.value} cd`,
+      particular: `<strong>11 working days</strong> shall be the prescribed period for highly technical transactions`,
+      q1_basis: mtCounts.value['1']['4'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['4'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['4'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['4'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: ` <strong>5 calendar days</strong> for payment for retirement and terminal leave benefits `,
+      q1_basis: mtCounts.value['1']['5'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['5'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['5'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['5'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: ` <strong>Comprehensive releases</strong>  acted upon within the prescribed period  `,
+      q1_basis: mtCounts.value['1']['24'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['24'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['24'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['24'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: `Number of requests with complete documents received and comprehensive releases due for the quarter`,
       q1_basis: quarterCounts2['1'], q1_spms: '',
       q2_basis: quarterCounts2['2'], q2_spms: '',
       sem1_spms: '',
@@ -491,12 +615,12 @@ const tableContent3 = (dataPayload) => {
       allowEdit: true 
     },
     {
-      particular: 'Rating on efficiency',
-      q1_basis: formatPercent(metrics['1'].efficiency), q1_spms: metrics['1'].smp,
-      q2_basis: formatPercent(metrics['2'].efficiency), q2_spms: metrics['2'].smp,
+     particular: 'Rating on Efficiency (as ' + PMS_level.value + ')',
+      q1_basis: metrics['1'].efficiency, q1_spms: metrics['1'].smp,
+      q2_basis: metrics['2'].efficiency, q2_spms: metrics['2'].smp,
       sem1_spms: first_sem_ave,
-      q3_basis: formatPercent(metrics['3'].efficiency), q3_spms: metrics['3'].smp,
-      q4_basis: formatPercent(metrics['4'].efficiency), q4_spms: metrics['4'].smp,
+      q3_basis: metrics['3'].efficiency, q3_spms: metrics['3'].smp,
+      q4_basis: metrics['4'].efficiency, q4_spms: metrics['4'].smp,
       sem2_spms: second_sem_ave, year_end_spms: year_ave,
       isBold: true
     },
@@ -505,57 +629,13 @@ const tableContent3 = (dataPayload) => {
       customHeight: '20px' 
     },
     {
-      particular: 'Dimension: Quality',
-      isBold: true,
-      allowEdit: true 
-    },
-    {
-      particular: 'Number of CSM Forms rated satisfactory or better',
-      q1_basis: '', q1_spms: '',
-      q2_basis: '', q2_spms: '',
-      sem1_spms: '',
-      q3_basis: '', q3_spms: '',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      allowEdit: true 
-    },
-    {
-      particular: 'Number of Survey Forms rated (all)',
-      q1_basis: '', q1_spms: '',
-      q2_basis: '', q2_spms: '',
-      sem1_spms: '',
-      q3_basis: '', q3_spms: '',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      allowEdit: true 
-    },
-    {
-      particular: 'Rating on quality',
-      q1_basis:'', q1_spms: '',
-      q2_basis: '', q2_spms:'',
-      sem1_spms:'',
-      q3_basis: '', q3_spms:'',
-      q4_basis: '', q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      isBold: true,
-      allowEdit: true 
-    },
-    {
-      particular: '',
-      customHeight: '20px' 
-    },
-   {
-      particular: 'Average Rating (as ' + PMS_level.value + ')',
-      isBold: true,
-      isLarge: true,
-      allowEdit: true 
-    },
-    {
-      particular: '',
-      customHeight: '20px' 
-    },
-    {
       particular: 'AVERAGE RATING',
+      q1_basis: aveQ1basis , q1_spms: aveQ1smps,
+      q2_basis: aveQ2basis , q2_spms: aveQ2smps,
+      sem1_spms:ave1stSem,
+      q3_basis: aveQ3basis , q3_spms: aveQ3smps,
+      q4_basis: aveQ4basis, q4_spms: aveQ4smps,
+      sem2_spms: ave2ndSem, year_end_spms: aveYear,
       isBold: true,
       isLarge: true,
       allowEdit: true 
@@ -641,12 +721,12 @@ onMounted(async () => {
           />
     </v-col>
 </v-row>
-<v-row  align="center" class="mt-2">
+<v-row no-gutters class="mt-2">
   <v-col cols="auto" class="pe-2">
     <v-btn
       class="my-1 header-button"
       prepend-icon="mdi-file-chart"
-      @click="test"
+      @click="generateTable(false)"
       color="green-darken-1"
     >
       Generate Table
@@ -662,11 +742,6 @@ onMounted(async () => {
       Download
     </v-btn>
   </v-col>
-   <v-btn class="my-1 header-button"
-             prepend-icon="mdi-printer" 
-             color="success" 
-             @click="handleExportToExcel">Export to Excel
-          </v-btn>
 </v-row>
   </v-container>
  <div id="printSection">
@@ -708,12 +783,11 @@ onMounted(async () => {
         :style="{ height: row.customHeight }"
         :class="{ 'text-bold': row.isBold, 'text-large': row.isLarge, 'text-italic': row.isItalic }"> 
         
-      <td :contenteditable="row.allowEdit" 
-          @blur="row.particular = $event.target.innerText"
-          class="text-left">
-        {{ row.particular }}
-      </td>
-
+    <td :contenteditable="row.allowEdit" 
+        @blur="row.particular = $event.target.innerHTML" 
+        class="text-left"
+        v-html="row.particular">
+    </td>
       <td :contenteditable="row.allowEdit" @blur="row.q1_basis = $event.target.innerText">
         {{ displayValue(row.q1_basis) }}
       </td>
