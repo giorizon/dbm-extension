@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useAuthUserStore } from '@/stores/authUser'
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import "@/assets/css/scoreboardMonitoring.css";
+import { formatRatingPercent, formatRatingTwoDecimals } from '@/utils/ratingFormat';
 import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardReport";
 import {
   //formatDate,
@@ -109,6 +110,11 @@ const displayValue = (val) => {
   }
   return val;
 };
+// "Rating on Efficiency" rows (isRating): Basis shows as a percentage, SMPs with two decimals
+const displayBasis = (row, val) => (row.isRating ? formatRatingPercent(val) : displayValue(val));
+const displaySmp = (row, val) => (row.isRating ? formatRatingTwoDecimals(val) : displayValue(val));
+// 1st / 2nd Semester and Year-End SPMS Rating columns: two decimals in every row
+const displaySemester = (val) => formatRatingTwoDecimals(displayValue(val));
 const handleRoleChange = (SelectRole) => {
   PMS_level.value = SelectRole.name;
 };
@@ -244,6 +250,7 @@ console.log('Prescribed Day', prescribedDay.value);
   },
   {
     particular: 'Rating on efficiency',
+    isRating: true,
     q1_basis: metrics['1'].efficiency, q1_spms: metrics['1'].smp,
     q2_basis: metrics['2'].efficiency, q2_spms: metrics['2'].smp,
     sem1_spms: first_sem_ave,
@@ -463,43 +470,43 @@ onMounted(async () => {
       </td>
 
       <td :contenteditable="row.allowEdit" @blur="row.q1_basis = $event.target.innerText">
-        {{ displayValue(row.q1_basis) }}
+        {{ displayBasis(row, row.q1_basis) }}
       </td>
       <td :contenteditable="row.allowEdit" @blur="row.q1_spms = $event.target.innerText">
-        {{ displayValue(row.q1_spms) }}
+        {{ displaySmp(row, row.q1_spms) }}
       </td>
 
       <td :contenteditable="row.allowEdit" @blur="row.q2_basis = $event.target.innerText">
-        {{ displayValue(row.q2_basis) }}
+        {{ displayBasis(row, row.q2_basis) }}
       </td>
       <td :contenteditable="row.allowEdit" @blur="row.q2_spms = $event.target.innerText">
-        {{ displayValue(row.q2_spms) }}
+        {{ displaySmp(row, row.q2_spms) }}
       </td>
 
       <td :contenteditable="row.allowEdit" @blur="row.sem1_spms = $event.target.innerText">
-        {{ displayValue(row.sem1_spms) }}
+        {{ displaySemester(row.sem1_spms) }}
       </td> 
 
       <td :contenteditable="row.allowEdit" @blur="row.q3_basis = $event.target.innerText">
-        {{ displayValue(row.q3_basis) }}
+        {{ displayBasis(row, row.q3_basis) }}
       </td>
       <td :contenteditable="row.allowEdit" @blur="row.q3_spms = $event.target.innerText">
-        {{ displayValue(row.q3_spms) }}
+        {{ displaySmp(row, row.q3_spms) }}
       </td>
 
       <td :contenteditable="row.allowEdit" @blur="row.q4_basis = $event.target.innerText">
-        {{ displayValue(row.q4_basis) }}
+        {{ displayBasis(row, row.q4_basis) }}
       </td>
       <td :contenteditable="row.allowEdit" @blur="row.q4_spms = $event.target.innerText">
-        {{ displayValue(row.q4_spms) }}
+        {{ displaySmp(row, row.q4_spms) }}
       </td>
 
       <td :contenteditable="row.allowEdit" @blur="row.sem2_spms = $event.target.innerText">
-        {{ displayValue(row.sem2_spms) }}
+        {{ displaySemester(row.sem2_spms) }}
       </td> 
 
       <td :contenteditable="row.allowEdit" @blur="row.year_end_spms = $event.target.innerText">
-        {{ displayValue(row.year_end_spms) }}
+        {{ displaySemester(row.year_end_spms) }}
       </td> 
     </tr>
   </tbody>

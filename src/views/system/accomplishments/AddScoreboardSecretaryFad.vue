@@ -20,8 +20,8 @@ const isDrawerVisible = ref(true)
 const formProps = computed(() => ({
   dmsReferenceNumber: dmsReferenceNumber.value,
   dateReceived: dateReceived.value,
-   report: report.value,          // add
-  subunit: subunit.value,        // add
+  report: report.value,      
+  subunit: subunit.value,   
   scoreboardId: scoreboardId.value,
   processId: processId.value
 }));

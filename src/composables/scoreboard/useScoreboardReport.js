@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import { formatDate, formatTime, reportYear } from '@/utils/scoreboardHelpers';
+import { parseRatingNumber, ratingPercentDecimals } from '@/utils/ratingFormat';
 
 // ----------------------------------------------------
 // Excel helpers (used by the Monitoring Tool exports)
@@ -81,6 +82,39 @@ const toExcelCell = (raw) => {
     return { value: number, numFmt: Number.isInteger(number) ? '0' : '0.00' };
   }
   return { value: text };
+};
+
+// Same rules as the on-screen table (see ratingFormat.js):
+//  - "Rating on Efficiency" rows (row.isRating): Basis is a real percentage with a % sign, SMPs have
+//    two decimals.
+//  - 1st / 2nd Semester and Year-End SPMS Rating columns: two decimals in every row.
+const SEMESTER_KEYS = ['sem1_spms', 'sem2_spms', 'year_end_spms'];
+
+const toExcelRatingBasis = (raw) => {
+  const number = parseRatingNumber(raw);
+  if (number === null) return toExcelCell(raw);
+  const decimals = ratingPercentDecimals(number);
+  return { value: number / 100, numFmt: decimals ? `0.${'0'.repeat(decimals)}%` : '0%' };
+};
+
+const toExcelRatingSmp = (raw) => {
+  const number = parseRatingNumber(raw);
+  return number === null ? toExcelCell(raw) : { value: number, numFmt: '0.00' };
+};
+
+const toExcelRatingCell = (key, raw) => {
+  if (key.endsWith('_basis')) return toExcelRatingBasis(raw);
+  if (/^q[1-4]_spms$/.test(key)) return toExcelRatingSmp(raw);
+  return toExcelCell(raw);
+};
+
+// The page hides a plain 0 in these columns, so the sheet leaves it blank too
+const toExcelSemesterCell = (raw) => (raw === 0 ? {} : toExcelRatingSmp(raw));
+
+// Cell value + number format for any value column of any row
+const toExcelValueCell = (key, raw, isRating) => {
+  if (SEMESTER_KEYS.includes(key)) return toExcelSemesterCell(raw);
+  return isRating ? toExcelRatingCell(key, raw) : toExcelCell(raw);
 };
 
 export function useScoreboardReport() {
@@ -806,10 +840,29 @@ export function useScoreboardReport() {
 
       const addedRow = worksheet.addRow(rowValues);
 
+      // Semester / Year-End SPMS Rating columns: two decimals in every row.
+      // "Rating on Efficiency" rows also get Basis as a percentage and SMPs with two decimals.
+      const formattedColumns = { sem1_spms: 6, sem2_spms: 11, year_end_spms: 12 };
+      if (row.isRating) {
+        Object.assign(formattedColumns, {
+          q1_basis: 2, q1_spms: 3,
+          q2_basis: 4, q2_spms: 5,
+          q3_basis: 7, q3_spms: 8,
+          q4_basis: 9, q4_spms: 10
+        });
+      }
+      Object.entries(formattedColumns).forEach(([key, col]) => {
+        const { value, numFmt } = toExcelValueCell(key, row[key], row.isRating);
+        const cell = addedRow.getCell(col);
+        if (value !== undefined) cell.value = value;
+        else if (row[key] === 0) cell.value = ' '; // a plain 0 is hidden on the page
+        if (numFmt) cell.numFmt = numFmt;
+      });
+
       addedRow.eachCell((cell, colNumber) => {
         const horizontalAlign = colNumber === 1 ? 'left' : 'center';
         cell.alignment = { vertical: 'middle', horizontal: horizontalAlign, wrapText: true };
-        
+
         // Apply styling based on row flags (isBold, isLarge)
         cell.font = {
           bold: !!row.isBold,
@@ -1064,7 +1117,7 @@ export function useScoreboardReport() {
       const dataRow = worksheet.addRow([]);
       dataRow.getCell(1).value = particularText(row, baseFont);
       VALUE_KEYS.forEach((key, index) => {
-        const { value, numFmt } = toExcelCell(row[key]);
+        const { value, numFmt } = toExcelValueCell(key, row[key], row.isRating);
         const cell = dataRow.getCell(index + 2);
         if (value !== undefined) cell.value = value;
         if (numFmt) cell.numFmt = numFmt;
