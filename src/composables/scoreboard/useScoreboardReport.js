@@ -4,6 +4,85 @@ import { saveAs } from 'file-saver';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import { formatDate, formatTime, reportYear } from '@/utils/scoreboardHelpers';
 
+// ----------------------------------------------------
+// Excel helpers (used by the Monitoring Tool exports)
+// ----------------------------------------------------
+const decodeHtmlEntities = (text) =>
+  text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, '&');
+
+// row.particular can hold HTML (e.g. "<strong>9 working days</strong> shall be ...", or whatever
+// a contenteditable cell saved). Excel can't render HTML, so this returns plain text, or rich
+// text when part of it is bold.
+const htmlToExcelText = (html, baseFont = {}) => {
+  const source = String(html ?? '');
+  const baseBold = !!baseFont.bold;
+  const runs = [];
+  let bold = false;
+  let lastIndex = 0;
+
+  const pushText = (rawText) => {
+    let text = decodeHtmlEntities(rawText.replace(/\s+/g, ' '));
+    if (!text) return;
+    const previous = runs[runs.length - 1];
+    // HTML collapses repeated spaces, so don't double up across tag boundaries
+    if (text.startsWith(' ') && (!previous || previous.text.endsWith(' ') || previous.text.endsWith('\n'))) {
+      text = text.slice(1);
+    }
+    if (text) runs.push({ text, font: { ...baseFont, bold: baseBold || bold } });
+  };
+  const pushBreak = () => runs.push({ text: '\n', font: { ...baseFont, bold: baseBold } });
+
+  const tagPattern = /<\/?[a-z][^>]*>/gi;
+  let match;
+  while ((match = tagPattern.exec(source)) !== null) {
+    pushText(source.slice(lastIndex, match.index));
+    lastIndex = tagPattern.lastIndex;
+
+    const tag = match[0].toLowerCase();
+    if (/^<(strong|b)[\s>]/.test(tag)) bold = true;
+    else if (/^<\/(strong|b)>/.test(tag)) bold = false;
+    else if (/^<br[\s/>]/.test(tag) || /^<\/(div|p)>/.test(tag)) pushBreak();
+  }
+  pushText(source.slice(lastIndex));
+
+  while (runs.length && !runs[runs.length - 1].text.trim()) runs.pop();
+  while (runs.length && !runs[0].text.trim()) runs.shift();
+  if (!runs.length) return '';
+  runs[0].text = runs[0].text.trimStart();
+  runs[runs.length - 1].text = runs[runs.length - 1].text.trimEnd();
+
+  if (runs.every((run) => run.font.bold === baseBold)) {
+    return runs.map((run) => run.text).join('');
+  }
+  return { richText: runs };
+};
+
+// Mirrors the page's displayValue(): 0 / NaN / null / undefined / '' show as blank (so does a
+// bare '%', which the page builds when a quarter has no data). Percent strings such as
+// "98.4567%" become real percentages, and numbers keep their full value; numFmt only controls
+// how many decimals Excel shows.
+const toExcelCell = (raw) => {
+  if (raw === null || raw === undefined) return {};
+  if (typeof raw === 'number') {
+    if (Number.isNaN(raw) || raw === 0) return {};
+    return { value: raw, numFmt: Number.isInteger(raw) ? '0' : '0.00' };
+  }
+  const text = String(raw).trim();
+  if (text === '' || text === '%') return {};
+  if (/^-?\d+(\.\d+)?%$/.test(text)) return { value: parseFloat(text) / 100, numFmt: '0.00%' };
+  if (/^-?\d+(\.\d+)?$/.test(text)) {
+    const number = Number(text);
+    return { value: number, numFmt: Number.isInteger(number) ? '0' : '0.00' };
+  }
+  return { value: text };
+};
+
 export function useScoreboardReport() {
   const userUUID = ref(null);
   const userRole = ref(null);
@@ -839,6 +918,230 @@ export function useScoreboardReport() {
     });
     saveAs(blob, fileName);
   };
+
+  // For Monitoring Tool 2 export
+  const exportToExcelMT2 = async (fromDate = '', toDate = '', selectedYearName = '', filteredData = [], options = {}) => {
+    if (!filteredData || filteredData.length === 0) {
+      alert("⚠️ No data available to export.");
+      return;
+    }
+
+    const {
+      individualName = '',
+      pmsLevel = '',
+      divisionChief = '',
+      ardName = '',
+      ardPos = '',
+      rdName = '',
+      rdPos = '',
+      extensionName = ''
+    } = options;
+
+    const TOTAL_COLS = 12;
+    // Same order as the table columns after PARTICULARS (columns 2-12)
+    const VALUE_KEYS = [
+      'q1_basis', 'q1_spms',
+      'q2_basis', 'q2_spms',
+      'sem1_spms',
+      'q3_basis', 'q3_spms',
+      'q4_basis', 'q4_spms',
+      'sem2_spms',
+      'year_end_spms'
+    ];
+    const thinBorder = {
+      top: { style: 'thin' },
+      left: { style: 'thin' },
+      bottom: { style: 'thin' },
+      right: { style: 'thin' }
+    };
+    const solidFill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Monitoring Tool 2');
+
+    // ----------------------------------------------------
+    // 1. PAGE TITLE BLOCK
+    // ----------------------------------------------------
+    worksheet.addRow(['MONITORING TOOL 2: REQUESTS FOR BUDGET AUTHORIZATION AND VARIATION']);
+    worksheet.addRow([`FOR THE PERIOD COVERED ${fromDate} to ${toDate}, ${selectedYearName}`]);
+    worksheet.addRow([]); // Blank spacing row
+
+    worksheet.getCell('A1').font = { bold: true, size: 14 };
+    worksheet.getCell('A2').font = { bold: true, size: 11, italic: true };
+
+    // ----------------------------------------------------
+    // 2. TABLE HEADERS (2-Row Structure - 12 Columns Total)
+    // ----------------------------------------------------
+    const headerTop = worksheet.rowCount + 1;
+    const headerBottom = headerTop + 1;
+
+    worksheet.addRow([
+      'PARTICULARS',
+      '1st Quarter', '',
+      '2nd Quarter', '',
+      '1st Semester\nSPMS Rating',
+      '3rd Quarter', '',
+      '4th Quarter', '',
+      '2nd Semester\nSPMS Rating',
+      'Year-End\nSPMS Rating'
+    ]);
+    worksheet.addRow([
+      '',
+      'Basis', 'SMPs',
+      'Basis', 'SMPs',
+      '',
+      'Basis', 'SMPs',
+      'Basis', 'SMPs',
+      '',
+      ''
+    ]);
+
+    [
+      [headerTop, 1, headerBottom, 1],   // PARTICULARS
+      [headerTop, 2, headerTop, 3],      // 1st Quarter
+      [headerTop, 4, headerTop, 5],      // 2nd Quarter
+      [headerTop, 6, headerBottom, 6],   // 1st Semester SPMS Rating
+      [headerTop, 7, headerTop, 8],      // 3rd Quarter
+      [headerTop, 9, headerTop, 10],     // 4th Quarter
+      [headerTop, 11, headerBottom, 11], // 2nd Semester SPMS Rating
+      [headerTop, 12, headerBottom, 12]  // Year-End SPMS Rating
+    ].forEach(([top, left, bottom, right]) => worksheet.mergeCells(top, left, bottom, right));
+
+    for (let r = headerTop; r <= headerBottom; r++) {
+      const row = worksheet.getRow(r);
+      row.height = 20;
+      for (let col = 1; col <= TOTAL_COLS; col++) {
+        const cell = row.getCell(col);
+        cell.font = { bold: true };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.fill = solidFill('FFE6E6E6');
+        cell.border = thinBorder;
+      }
+    }
+
+    // ----------------------------------------------------
+    // 3. DATA ROWS
+    // ----------------------------------------------------
+    filteredData.forEach((row) => {
+      const hasValueFields = VALUE_KEYS.some((key) => key in row);
+      const baseFont = {
+        name: 'Calibri',
+        size: row.isLarge ? 12 : 11,
+        bold: !!row.isBold,
+        italic: !!row.isItalic
+      };
+
+      // A. Spacer rows (customHeight with no text and no values)
+      if (!row.particular && !hasValueFields) {
+        worksheet.addRow([]).height = 15;
+        return;
+      }
+
+      // B. Section banners ("Dimension: Efficiency", "As Technical Staff", ...): text only, no values
+      if (!hasValueFields) {
+        const bannerRow = worksheet.addRow([]);
+        bannerRow.getCell(1).value = htmlToExcelText(row.particular, baseFont);
+        worksheet.mergeCells(bannerRow.number, 1, bannerRow.number, TOTAL_COLS);
+
+        const cell = bannerRow.getCell(1);
+        cell.font = baseFont;
+        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+        cell.fill = solidFill('FFF2F2F2');
+        for (let col = 1; col <= TOTAL_COLS; col++) {
+          bannerRow.getCell(col).border = thinBorder;
+        }
+        return;
+      }
+
+      // C. Metric / rating rows
+      const dataRow = worksheet.addRow([]);
+      dataRow.getCell(1).value = htmlToExcelText(row.particular, baseFont);
+      VALUE_KEYS.forEach((key, index) => {
+        const { value, numFmt } = toExcelCell(row[key]);
+        const cell = dataRow.getCell(index + 2);
+        if (value !== undefined) cell.value = value;
+        if (numFmt) cell.numFmt = numFmt;
+      });
+
+      for (let col = 1; col <= TOTAL_COLS; col++) {
+        const cell = dataRow.getCell(col);
+        cell.font = baseFont;
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: col === 1 ? 'left' : 'center',
+          wrapText: true
+        };
+        if (row.isBold) cell.fill = solidFill('FFF9F9F9');
+        cell.border = thinBorder;
+      }
+    });
+
+    // Spacer rows are empty, so give them the table grid too
+    for (let r = headerBottom + 1; r <= worksheet.rowCount; r++) {
+      const row = worksheet.getRow(r);
+      for (let col = 1; col <= TOTAL_COLS; col++) {
+        row.getCell(col).border = thinBorder;
+      }
+    }
+
+    // ----------------------------------------------------
+    // 4. SIGNATORIES SECTION
+    // ----------------------------------------------------
+    worksheet.addRow([]);
+    worksheet.addRow([]);
+
+    const sigLabelRow = worksheet.addRow([]);
+    sigLabelRow.getCell(1).value = 'Prepared by:';
+    sigLabelRow.getCell(4).value = 'Reviewed by:';
+    sigLabelRow.getCell(7).value = 'Approved by:';
+    [1, 4, 7].forEach((col) => {
+      sigLabelRow.getCell(col).font = { bold: true };
+    });
+
+    worksheet.addRow([]); // Blank row for signature spacing
+
+    const sigNameRow = worksheet.addRow([]);
+    sigNameRow.getCell(1).value = individualName;
+    sigNameRow.getCell(4).value = divisionChief;
+    sigNameRow.getCell(7).value = ardName;
+    sigNameRow.getCell(10).value = `${rdName}${extensionName ? ', ' + extensionName : ''}`;
+    [1, 4, 7, 10].forEach((col) => {
+      sigNameRow.getCell(col).font = { bold: true, underline: true };
+    });
+
+    const sigPosRow = worksheet.addRow([]);
+    sigPosRow.getCell(1).value = pmsLevel;
+    sigPosRow.getCell(4).value = 'Division Chief';
+    sigPosRow.getCell(7).value = ardPos;
+    sigPosRow.getCell(10).value = rdPos;
+
+    // ----------------------------------------------------
+    // 5. COLUMN WIDTHS + PRINT SETUP
+    // ----------------------------------------------------
+    worksheet.getColumn(1).width = 55; // PARTICULARS descriptions
+    for (let col = 2; col <= TOTAL_COLS; col++) {
+      worksheet.getColumn(col).width = 12;
+    }
+    [6, 11, 12].forEach((col) => {
+      worksheet.getColumn(col).width = 16; // Semester / Year-End rating columns
+    });
+    worksheet.pageSetup.orientation = 'landscape';
+    worksheet.pageSetup.fitToPage = true;
+    worksheet.pageSetup.fitToWidth = 1;
+    worksheet.pageSetup.fitToHeight = 0; // as many pages tall as needed
+
+    // ----------------------------------------------------
+    // 6. GENERATE AND SAVE FILE
+    // ----------------------------------------------------
+    const yearPart = selectedYearName ? `_${selectedYearName}` : '';
+    const fileName = `Monitoring_Tool_two${yearPart}.xlsx`;
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    saveAs(blob, fileName);
+  };
   return {
     userUUID,
     userRole,
@@ -857,6 +1160,7 @@ export function useScoreboardReport() {
     printSection,
     fetchIndividual,
     exportToExcel,
-    exportToExcelMT1
+    exportToExcelMT1,
+    exportToExcelMT2
   };
 }
