@@ -49,9 +49,15 @@ const scoreboardData = ref([]);
 const selectedQuarters = ref([]);
 const select_role = ref(null);
 const isSelectVisible = ref(false);
-const prescribedDay = ref(null);
 const PMS_level = ref('');
 const tot_ids = ['12', '13','14'];
+// Prescribed period (in forwarded days) per level and tot_id.
+// A row is within the prescribed period when its forwarded_days is BELOW the limit.
+const prescribedLimits = {
+  'Individual':      { '12': 15, '13': 15, '14': 30 },
+  'Supervising BMS': { '12': 10, '13': 10, '14': 25 },
+  'Division Chief':  { '12': 5,  '13': 5,  '14': 20 }
+};
 watch(userRole, (newRole) => {
   if (newRole) {
     PMS_level.value = newRole === 'Technical' ? 'Individual' : newRole;
@@ -64,25 +70,33 @@ watch(userRole, (newRole) => {
 }, { immediate: true });
 
 console.log('User Level is', PMS_level.value);
-const processQuarterData = async (quarter) => {  //function for less than 35
+const processQuarterData = async (quarter) => {  // rows forwarded within the prescribed period
   console.log(`Running logic dynamically for: ${quarter}`);
-  
-  const { data, error, count } = await supabase
-    .from('view_mt3')
-    .select('*', { count: 'exact' }) 
-    .eq('quarter', quarter)
-    .eq('owner_id', userUUID.value)
-    .eq('level', PMS_level.value)
-    .eq('year', selectedYear.value)
-    //.lt('forwarded_days', prescribedDay.value); 
 
-  if (error) {
-    console.error(`Error fetching data for ${quarter}:`, error);
-    return 0; 
+  const limits = prescribedLimits[PMS_level.value];
+  let withinPrescribed = 0;
+
+  // Each tot_id has its own limit for the user's level
+  for (const tot_id of tot_ids) {
+    const { error, count } = await supabase
+      .from('view_mt3')
+      .select('*', { count: 'exact', head: true })
+      .eq('quarter', quarter)
+      .eq('owner_id', userUUID.value)
+      .eq('level', PMS_level.value)
+      .eq('year', selectedYear.value)
+      .eq('tot_id', tot_id)
+      .lt('forwarded_days', limits[tot_id]);
+
+    if (error) {
+      console.error(`Error fetching data for ${quarter} (tot_id ${tot_id}):`, error);
+      continue;
+    }
+    withinPrescribed += count ?? 0;
   }
-  
-  console.log(`Total rows found for ${quarter}:`, count);
-  return count; 
+
+  console.log(`Rows within the prescribed period for ${quarter}:`, withinPrescribed);
+  return withinPrescribed;
 };
 
 const processQuarterData2 = async (quarter) => {  //function for less than and greater than 35
@@ -134,16 +148,11 @@ const generateTable = async () => {
     return;
   }
 
-   if (PMS_level.value === 'Senior BMS') {
-      prescribedDay.value = 40;
-    }
-    else if (PMS_level.value === 'Individual') {
-      prescribedDay.value = 35;
-    }
-    else if (PMS_level.value === 'Supervising BMS') {
-      prescribedDay.value = 40;
-    }
-    
+  if (!prescribedLimits[PMS_level.value]) {
+    alert(`No prescribed period has been set for the level "${PMS_level.value}".`);
+    return;
+  }
+
   scoreboardData.value = [];
 
   console.log("User selected these quarters:", selectedQuarters.value);
@@ -222,7 +231,6 @@ const generateTable = async () => {
     to_date.value = 'March 31'
   }
 //end-For period coverage
-console.log('Prescribed Day', prescribedDay.value);
   scoreboardData.value.push(
   {
     particular: 'Dimension: Efficiency',
