@@ -919,8 +919,13 @@ export function useScoreboardReport() {
     saveAs(blob, fileName);
   };
 
-  // For Monitoring Tool 2 export
-  const exportToExcelMT2 = async (fromDate = '', toDate = '', selectedYearName = '', filteredData = [], options = {}) => {
+  // Shared by the Monitoring Tool 2 and 3 exports (same 12-column layout; only the title,
+  // sheet name, file name and whether `particular` holds HTML differ)
+  const exportMonitoringToolToExcel = async (config, fromDate = '', toDate = '', selectedYearName = '', filteredData = [], options = {}) => {
+    const { title, sheetName, fileBase, htmlParticulars = false } = config;
+    const particularText = (row, baseFont) =>
+      htmlParticulars ? htmlToExcelText(row.particular, baseFont) : String(row.particular ?? '').trim();
+
     if (!filteredData || filteredData.length === 0) {
       alert("⚠️ No data available to export.");
       return;
@@ -957,12 +962,12 @@ export function useScoreboardReport() {
     const solidFill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 
     const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('Monitoring Tool 2');
+    const worksheet = workbook.addWorksheet(sheetName);
 
     // ----------------------------------------------------
     // 1. PAGE TITLE BLOCK
     // ----------------------------------------------------
-    worksheet.addRow(['MONITORING TOOL 2: REQUESTS FOR BUDGET AUTHORIZATION AND VARIATION']);
+    worksheet.addRow([title]);
     worksheet.addRow([`FOR THE PERIOD COVERED ${fromDate} to ${toDate}, ${selectedYearName}`]);
     worksheet.addRow([]); // Blank spacing row
 
@@ -1037,10 +1042,12 @@ export function useScoreboardReport() {
         return;
       }
 
-      // B. Section banners ("Dimension: Efficiency", "As Technical Staff", ...): text only, no values
-      if (!hasValueFields) {
+      // B. Section banners ("Dimension: Efficiency", "As Technical Staff", ...): text only, no values.
+      // An editable row without value fields (e.g. Tool 3's "AVERAGE RATING", where users type the
+      // ratings in) is still a normal row, so it falls through to C.
+      if (!hasValueFields && !row.allowEdit) {
         const bannerRow = worksheet.addRow([]);
-        bannerRow.getCell(1).value = htmlToExcelText(row.particular, baseFont);
+        bannerRow.getCell(1).value = particularText(row, baseFont);
         worksheet.mergeCells(bannerRow.number, 1, bannerRow.number, TOTAL_COLS);
 
         const cell = bannerRow.getCell(1);
@@ -1055,7 +1062,7 @@ export function useScoreboardReport() {
 
       // C. Metric / rating rows
       const dataRow = worksheet.addRow([]);
-      dataRow.getCell(1).value = htmlToExcelText(row.particular, baseFont);
+      dataRow.getCell(1).value = particularText(row, baseFont);
       VALUE_KEYS.forEach((key, index) => {
         const { value, numFmt } = toExcelCell(row[key]);
         const cell = dataRow.getCell(index + 2);
@@ -1134,7 +1141,7 @@ export function useScoreboardReport() {
     // 6. GENERATE AND SAVE FILE
     // ----------------------------------------------------
     const yearPart = selectedYearName ? `_${selectedYearName}` : '';
-    const fileName = `Monitoring_Tool_two${yearPart}.xlsx`;
+    const fileName = `${fileBase}${yearPart}.xlsx`;
 
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], {
@@ -1142,6 +1149,24 @@ export function useScoreboardReport() {
     });
     saveAs(blob, fileName);
   };
+
+  // For Monitoring Tool 2 export
+  const exportToExcelMT2 = (...args) =>
+    exportMonitoringToolToExcel({
+      title: 'MONITORING TOOL 2: REQUESTS FOR BUDGET AUTHORIZATION AND VARIATION',
+      sheetName: 'Monitoring Tool 2',
+      fileBase: 'Monitoring_Tool_two',
+      htmlParticulars: true // Tool 2's particulars contain <strong> tags
+    }, ...args);
+
+  // For Monitoring Tool 3 export
+  const exportToExcelMT3 = (...args) =>
+    exportMonitoringToolToExcel({
+      title: 'MONITORING TOOL 3: AGENCY PERFORMANCE REVIEW',
+      sheetName: 'Monitoring Tool 3',
+      fileBase: 'Monitoring_Tool_three',
+      htmlParticulars: false // Tool 3's particulars are plain text
+    }, ...args);
   return {
     userUUID,
     userRole,
@@ -1161,6 +1186,7 @@ export function useScoreboardReport() {
     fetchIndividual,
     exportToExcel,
     exportToExcelMT1,
-    exportToExcelMT2
+    exportToExcelMT2,
+    exportToExcelMT3
   };
 }

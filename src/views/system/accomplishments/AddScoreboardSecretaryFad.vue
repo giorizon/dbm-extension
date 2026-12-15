@@ -3,16 +3,16 @@ import ScoreboardForm_secretary from '@/components/system/accomplishments/scoreb
 import SideNavigation from '@/components/layout/navigation/SideNavigation.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useRoute } from 'vue-router';
-import { ref, computed } from 'vue'
-
+import { ref, computed } from 'vue';
 
 const route = useRoute();
 const dmsReferenceNumber = ref(route.query.dms_reference_number || '');
 const dateReceived = ref(route.query.date_received || '');
-const unformattedDate = ref(route.query.unformatted_date || '');
-const agencyName = ref(route.query.agency_name || '');
 const scoreboardId = ref(route.query.scoreboard_id || '');
 const processId = ref(route.query.process_id || '');
+
+const report = ref(route.query.report || '');        // add
+const subunit = ref(route.query.sub_unit || '');     // add
 console.log("✅ Received query parameters:", route.query);
 
 const isDrawerVisible = ref(true)
@@ -20,8 +20,8 @@ const isDrawerVisible = ref(true)
 const formProps = computed(() => ({
   dmsReferenceNumber: dmsReferenceNumber.value,
   dateReceived: dateReceived.value,
-  unformattedDate: unformattedDate.value,
-  agencyName: agencyName.value,
+   report: report.value,          // add
+  subunit: subunit.value,        // add
   scoreboardId: scoreboardId.value,
   processId: processId.value
 }));

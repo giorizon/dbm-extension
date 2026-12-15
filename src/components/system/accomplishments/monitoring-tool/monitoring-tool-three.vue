@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useAuthUserStore } from '@/stores/authUser'
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import "@/assets/css/scoreboardMonitoring.css";
+import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardReport";
 import {
   //formatDate,
  // formatTime,
@@ -280,6 +281,27 @@ const filteredScoreboardData = computed(() => {
     );
   });
 });
+const { exportToExcelMT3 } = useScoreboardReport();
+
+// Exports the same rows the table is showing
+const handleExportToExcel = () => {
+  exportToExcelMT3(
+    from_date.value,
+    to_date.value,
+    selectedYearName.value,
+    filteredScoreboardData.value,
+    {
+      individualName: individual_name.value,
+      pmsLevel: PMS_level.value,
+      divisionChief: divisionChief.value,
+      ardName: ARD_name.value,
+      ardPos: ARD_pos.value,
+      rdName: RD_name.value,
+      rdPos: RD_pos.value,
+      extensionName: ExtensionName.value
+    }
+  );
+};
 onMounted(async () => {
   await fetchLoggedInUser();
   await fetchIndividual();
@@ -381,6 +403,16 @@ onMounted(async () => {
       color="blue-darken-1"
     >
       Download
+    </v-btn>
+  </v-col>
+  <v-col cols="auto" class="ps-2">
+    <v-btn
+      class="my-1 header-button"
+      prepend-icon="mdi-file-excel"
+      @click="handleExportToExcel"
+      color="success"
+    >
+      Export to Excel
     </v-btn>
   </v-col>
 </v-row>
