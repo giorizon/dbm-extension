@@ -51,6 +51,7 @@ const select_role = ref(null);
 const isSelectVisible = ref(false);
 const prescribedDay = ref(null);
 const PMS_level = ref('');
+const tot_ids = ['12', '13','14'];
 watch(userRole, (newRole) => {
   if (newRole) {
     PMS_level.value = newRole === 'Technical' ? 'Individual' : newRole;
@@ -73,7 +74,7 @@ const processQuarterData = async (quarter) => {  //function for less than 35
     .eq('owner_id', userUUID.value)
     .eq('level', PMS_level.value)
     .eq('year', selectedYear.value)
-    .lt('forwarded_days', prescribedDay.value); 
+    //.lt('forwarded_days', prescribedDay.value); 
 
   if (error) {
     console.error(`Error fetching data for ${quarter}:`, error);
@@ -229,7 +230,7 @@ console.log('Prescribed Day', prescribedDay.value);
     // 🔒 Locked: No allowEdit flag
   },
   {
-    particular: 'Number of LGUs budgets reviewed within 35 calendar days (cd)',
+    particular:'Agency performance review conducted within the prescribed period',
     q1_basis: quarterCounts['1'], q1_spms: '',
     q2_basis: quarterCounts['2'], q2_spms: '', 
     sem1_spms: '',
@@ -239,7 +240,7 @@ console.log('Prescribed Day', prescribedDay.value);
     allowEdit: true // 🔓 Editable
   },
   {
-    particular: 'Number LGUs budgets reviewed within and beyond 35 cd',
+    particular: 'Agency performance review conducted',
     q1_basis: quarterCounts2['1'], q1_spms: '',
     q2_basis: quarterCounts2['2'], q2_spms: '',
     sem1_spms: '',
