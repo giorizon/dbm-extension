@@ -300,7 +300,7 @@ const generateTable = async (isRecursive = false) => {
   } 
   else if(PMS_level.value === 'Division Chief' ){
      assign_level.value = 'dpcr'; 
-     tableContent(computedPayload);
+     tableContent4(computedPayload);
   } 
   else {
     tableContent(computedPayload);
@@ -603,6 +603,87 @@ const tableContent3 = (dataPayload) => {
       isBold: true,
       isLarge: true,
       allowEdit: true 
+    }
+  );
+};
+const tableContent4 = (dataPayload) => {
+  alert("here");
+  const { quarterCounts, quarterCounts2, metrics, first_sem_ave, second_sem_ave, year_ave } = dataPayload;
+
+  scoreboardData.value.push(
+    {
+      particular: 'Dimension: Efficiency',
+      isBold: true 
+    },
+    {
+      particular: `Number of requests with complete documents and comprehensive releases acted upon within the prescribed period`,
+      q1_basis: quarterCounts['1'], q1_spms: '',
+      q2_basis: quarterCounts['2'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: quarterCounts['3'], q3_spms: '',
+      q4_basis: quarterCounts['4'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: `<strong>13 working days</strong> shall be the prescribed period for highly technical transactions`,
+      q1_basis: mt2Counts.value['1']['4'], q1_spms: '',
+      q2_basis: mt2Counts.value['2']['4'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mt2Counts.value['3']['4'], q3_spms: '',
+      q4_basis: mt2Counts.value['4']['4'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: ` <strong>6 calendar days</strong> for payment for retirement and terminal leave benefits `,
+      q1_basis: mt2Counts.value['1']['5'], q1_spms: '',
+      q2_basis: mt2Counts.value['2']['5'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mt2Counts.value['3']['5'], q3_spms: '',
+      q4_basis: mt2Counts.value['4']['5'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>Comprehensive releases</strong>  acted upon within the prescribed period  `,
+      q1_basis: mt2Counts.value['1']['24'], q1_spms: '',
+      q2_basis: mt2Counts.value['2']['24'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mt2Counts.value['3']['24'], q3_spms: '',
+      q4_basis: mt2Counts.value['4']['24'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: `Number of requests with complete documents received and comprehensive releases due for the quarter`,
+      q1_basis: quarterCounts2['1'], q1_spms: '',
+      q2_basis: quarterCounts2['2'], q2_spms: '',
+      sem1_spms: '',
+      q3_basis: quarterCounts2['3'], q3_spms: '',
+      q4_basis: quarterCounts2['4'], q4_spms: '',
+      sem2_spms: '', year_end_spms: '',
+      allowEdit: true 
+    },
+    {
+      particular: '',
+      customHeight: '20px' 
+    },
+    {
+      particular: '',
+      customHeight: '20px' 
+    },
+    {
+      particular: 'Rating on efficiency',
+      isRating: true,
+      q1_basis: metrics['1'].efficiency+'%', q1_spms: metrics['1'].smp,
+      q2_basis: metrics['2'].efficiency+'%', q2_spms: metrics['2'].smp,
+      sem1_spms: first_sem_ave,
+      q3_basis: metrics['3'].efficiency+'%', q3_spms: metrics['3'].smp,
+      q4_basis: metrics['4'].efficiency+'%', q4_spms: metrics['4'].smp,
+      sem2_spms: second_sem_ave, year_end_spms: year_ave,
+      isBold: true,
+      isLarge: true,
     }
   );
 };
