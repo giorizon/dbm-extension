@@ -1220,6 +1220,15 @@ export function useScoreboardReport() {
       fileBase: 'Monitoring_Tool_three',
       htmlParticulars: false // Tool 3's particulars are plain text
     }, ...args);
+
+  // For Monitoring Tool 11 export
+  const exportToExcelMT11 = (...args) =>
+    exportMonitoringToolToExcel({
+      title: 'MONITORING TOOL 11: EFFECTIVE AND EFFICIENT DELIVERY OF OTHER TECHNICAL SERVICES',
+      sheetName: 'Monitoring Tool 11',
+      fileBase: 'Monitoring_Tool_eleven',
+      htmlParticulars: true // Tool 11's particulars contain <strong> tags
+    }, ...args);
   return {
     userUUID,
     userRole,
@@ -1240,6 +1249,7 @@ export function useScoreboardReport() {
     exportToExcel,
     exportToExcelMT1,
     exportToExcelMT2,
-    exportToExcelMT3
+    exportToExcelMT3,
+    exportToExcelMT11
   };
 }
