@@ -200,7 +200,7 @@ export function useForwardToReleasingLogic(props) {
   // ─────────────────────────────────────────────
   const markProcessAccepted = async (combinedDateTime) => {
     const { data, error } = await supabase
-      .from('scoreboard_technical_process')
+      .from('scoreboard_fad_process')
       .update({
         date_forwarded: combinedDateTime,
         level: selectedLevel.value,
@@ -214,7 +214,22 @@ export function useForwardToReleasingLogic(props) {
       throw new Error('Update failed: No matching process ID found.')
     }
   }
+ const markProcessAcceptedFAD = async (combinedDateTime) => {
+    const { data, error } = await supabase
+      .from('scoreboard_fad_process')
+      .update({
+        date_forwarded: combinedDateTime,
+        level: selectedLevel.value,
+        status: 'Accepted',
+      })
+      .eq('id', formData.processId)
+      .select()
 
+    if (error) throw error
+    if (!data || data.length === 0) {
+      throw new Error('Update failed: No matching process ID found.')
+    }
+  }
   const insertDowntime = async () => {
     console.log('Downtime ', downtimeValue.value)
     console.log('Remark:', remark.value)
@@ -240,6 +255,30 @@ export function useForwardToReleasingLogic(props) {
   const createReleasingEntry = async (combinedDateTime) => {
     const { error, data } = await supabase
       .from('scoreboard_technical_process')
+      .insert([
+        {
+          scoreboard_id: formData.scoreboardId,
+          status: 'Pending',
+          owner_id: releasing_id.value,
+          from_id: userUUID.value,
+          level: 'Releasing',
+          date_received: combinedDateTime,
+          date_forwarded: null,
+        },
+      ])
+      .select()
+
+    console.log('Insert response:', data, error)
+    if (error) {
+      console.error('Insert error:', error)
+      throw error
+    }
+  }
+
+  const createReleasingEntryFAD = async (combinedDateTime) => {
+    alert(releasing_id.value);
+    const { error, data } = await supabase
+      .from('scoreboard_fad_process')
       .insert([
         {
           scoreboard_id: formData.scoreboardId,
@@ -288,6 +327,33 @@ export function useForwardToReleasingLogic(props) {
     }
   }
 
+  const handleFormSubmitFAD = async () => {
+    alert(selectedLevel.value)
+    if (!selectedLevel.value) {
+      validationError.value = '❌ A process level must be selected'
+      return
+    }
+    const combinedDateTime = buildCombinedDateTime()
+    if (!combinedDateTime) return
+
+    validationError.value = ''
+    formErrorMessage.value = ''
+
+    console.log('Scoreboard ID is ', scoreboardId)
+
+    try {
+      await markProcessAcceptedFAD(combinedDateTime)
+
+      if (downtimeFlag.value === 1) {
+        await insertDowntime()
+      }
+
+      await createReleasingEntryFAD(combinedDateTime)
+      isSuccess.value = true
+    } catch (err) {
+      formErrorMessage.value = err.message || 'Failed to submit the form.'
+    }
+  }
   // ─────────────────────────────────────────────
   // "ARD not available" confirmation
   // ─────────────────────────────────────────────
@@ -356,6 +422,7 @@ export function useForwardToReleasingLogic(props) {
 
     // actions
     handleFormSubmit,
+    handleFormSubmitFAD,
     confirmedfunction,
     routePage,
   }

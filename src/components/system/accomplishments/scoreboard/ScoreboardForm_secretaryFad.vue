@@ -33,7 +33,7 @@ const {
   remark,
   showDialog,
   ard_remark,
-  handleFormSubmit,
+  handleFormSubmitFAD,
   confirmedfunction,
   routePage,
 } = useForwardToReleasingLogic(props)
@@ -44,7 +44,7 @@ const {
    
     <v-card-text>
      
-        <v-form ref="refVForm" @submit.prevent="handleFormSubmit">
+        <v-form ref="refVForm" @submit.prevent="handleFormSubmitFAD">
          <v-row>
           <v-col>
             <p class="ms-4 text-wrap">
