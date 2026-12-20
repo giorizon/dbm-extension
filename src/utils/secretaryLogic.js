@@ -131,6 +131,7 @@ export function useForwardToReleasingLogic(props) {
   }
 
   const fetchReleasingId = async () => {
+  
     const { data, error } = await supabase
       .from('user_profile_role')
       .select('user_id')
@@ -143,6 +144,7 @@ export function useForwardToReleasingLogic(props) {
     }
     releasing_id.value = data?.user_id
     console.log('✅ Retrieved User releasing ID:', releasing_id.value)
+    alert(releasing_id.value);
   }
 
   const fetchTypeOfDowntime = async () => {
