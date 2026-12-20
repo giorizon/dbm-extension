@@ -4,6 +4,18 @@ import { useRouter } from 'vue-router'
 import supabase from '@/components/system/accomplishments/scoreboard/supabase'
 import { useScoreboardLogic } from '@/components/system/accomplishments/scoreboard/scoreboardLogic.js'
 
+// type_of_transaction saved in releasing_fad, keyed by the pending row's report_source.
+// These are the same ids the FAD forms pass to insertReleasingFad
+// (internal = 2, external = 3, support services = 4, the rest use 1).
+const FAD_TYPE_ID_BY_REPORT_SOURCE = {
+  'Internal Report': 2,
+  'External Report': 3,
+  'Citizens Charter Report': 1,
+  'Support Services Report': 4,
+  'External/Internal Report': 1,
+  'Other Administrative Commitment Report': 1, // this page uses the Citizen Charter form
+}
+
 export function useForwardToReleasingLogic(props) {
   const router = useRouter()
 
@@ -15,6 +27,7 @@ export function useForwardToReleasingLogic(props) {
     // isSuccess,
     refVForm,
     prescribedPeriodValues,
+    insertReleasingFad,
   } = useScoreboardLogic()
 
   // ─────────────────────────────────────────────
@@ -277,30 +290,6 @@ export function useForwardToReleasingLogic(props) {
     }
   }
 
-  const createReleasingEntryFAD = async (combinedDateTime) => {
-    alert(releasing_id.value);
-    const { error, data } = await supabase
-      .from('scoreboard_fad_process')
-      .insert([
-        {
-          scoreboard_id: formData.scoreboardId,
-          status: 'Pending',
-          owner_id: releasing_id.value,
-          from_id: userUUID.value,
-          level: 'Releasing',
-          date_received: combinedDateTime,
-          date_forwarded: null,
-        },
-      ])
-      .select()
-
-    console.log('Insert response:', data, error)
-    if (error) {
-      console.error('Insert error:', error)
-      throw error
-    }
-  }
-
   const handleFormSubmit = async () => {
     if (!selectedLevel.value) {
       validationError.value = '❌ A process level must be selected'
@@ -330,11 +319,18 @@ export function useForwardToReleasingLogic(props) {
   }
 
   const handleFormSubmitFAD = async () => {
-    alert(selectedLevel.value)
     if (!selectedLevel.value) {
       validationError.value = '❌ A process level must be selected'
       return
     }
+
+    // Work out the type of transaction first, so nothing is written if it is unknown.
+    const typeId = FAD_TYPE_ID_BY_REPORT_SOURCE[props.reportSource]
+    if (!typeId) {
+      validationError.value = `❌ Unknown report source "${props.reportSource ?? ''}", cannot send to Releasing`
+      return
+    }
+
     const combinedDateTime = buildCombinedDateTime()
     if (!combinedDateTime) return
 
@@ -350,10 +346,18 @@ export function useForwardToReleasingLogic(props) {
         await insertDowntime()
       }
 
-      await createReleasingEntryFAD(combinedDateTime)
+      // Adds the Pending row to releasing_fad, which the Releasing FAD page reads.
+      await insertReleasingFad({
+        scoreboardId: formData.scoreboardId,
+        dateForwarded: combinedDateTime,
+        userUUID,
+        typeId,
+      })
       isSuccess.value = true
     } catch (err) {
       formErrorMessage.value = err.message || 'Failed to submit the form.'
+      // The page's error dialog watches formAction, so show the error there too.
+      formAction.value.formErrorMessage = formErrorMessage.value
     }
   }
   // ─────────────────────────────────────────────

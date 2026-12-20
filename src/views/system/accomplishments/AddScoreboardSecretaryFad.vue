@@ -13,6 +13,7 @@ const processId = ref(route.query.process_id || '');
 
 const report = ref(route.query.report || '');        // add
 const subunit = ref(route.query.sub_unit || '');     // add
+const reportSource = ref(route.query.report_source || '');
 console.log("✅ Received query parameters:", route.query);
 
 const isDrawerVisible = ref(true)
@@ -22,6 +23,7 @@ const formProps = computed(() => ({
   dateReceived: dateReceived.value,
   report: report.value,      
   subunit: subunit.value,   
+  reportSource: reportSource.value,
   scoreboardId: scoreboardId.value,
   processId: processId.value
 }));

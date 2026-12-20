@@ -116,6 +116,7 @@ const goToAddScoreboardFad = (item) => {
       dms_reference_number: item.dms_reference_number,
       date_received: item.date_received,
       report: item.report, 
+      report_source: item.report_source,
       sub_unit: item.sub_unit,
       scoreboard_id: item.scoreboard_id,
       process_id: item.process_id

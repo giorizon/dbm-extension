@@ -10,6 +10,7 @@ const props = defineProps({
   dateReceived: String,
   report: String,
   subunit: String,
+  reportSource: String,
   scoreboardId: String,
   processId: String,
   agencyName: String 
