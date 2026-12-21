@@ -58,18 +58,48 @@ async function updatePosition({ id, positionName }) {
     .single()
   
 }
-  // Update Position Personnel link
-async function updateUserPosition({ id, pos_id, user_id }) {
-  if (!id) {
-    return { error: { message: 'Missing ID.' } }
+  // A personnel can only be linked to one position. Returns { error } if this
+  // personnel already has a link row (other than the one being edited, exceptId).
+  async function checkUserNotAssigned(user_id, exceptId = null) {
+    let query = supabaseAdmin.from('pos_user_profile').select('id').eq('user_id', user_id)
+    if (exceptId) query = query.neq('id', exceptId)
+
+    const { data, error } = await query
+    if (error) return { error }
+    if (data.length > 0) {
+      return { error: { message: 'This personnel is already assigned to a position.' } }
+    }
+    return { error: null }
   }
 
-  return await supabaseAdmin
-    .from('position')
-    .update({ pos_id, user_id })
-    .eq('id', id)
-    .single()
-}
+  // Update Position Personnel link (pos_user_profile).
+  // A position with no personnel yet has no link row (view_position.pup_id is null),
+  // so there is nothing to update: create the link instead.
+  async function updateUserPosition({ id, pos_id, user_id }, tableOptions) {
+    if (!id) {
+      return await addUserPosition({ pos_id, user_id }, tableOptions)
+    }
+
+    const check = await checkUserNotAssigned(user_id, id)
+    if (check.error) return check
+
+    const { data, error } = await supabaseAdmin
+      .from('pos_user_profile')
+      .update({ pos_id, user_id })
+      .eq('id', id)
+      .select()
+
+    if (error) {
+      console.error('Error updating position personnel:', error.message)
+      return { data, error }
+    }
+    if (!data || data.length === 0) {
+      return { error: { message: 'Update failed: no matching record found.' } }
+    }
+
+    await getPositionTable(tableOptions ?? { page: 1, itemsPerPage: 10 })
+    return { data, error: null }
+  }
   // Delete Position
   async function deletePosition(id) {
     return await supabaseAdmin.from('position').delete().eq('id', id)
@@ -77,18 +107,23 @@ async function updateUserPosition({ id, pos_id, user_id }) {
 
 
     //Assign Personnel to a position
-    async function addUserPosition(formData) {
+    async function addUserPosition(formData, tableOptions) {
     const { pos_id, user_id } = formData
+
+    const check = await checkUserNotAssigned(user_id)
+    if (check.error) return check
+
     const { data, error } = await supabaseAdmin.from('pos_user_profile').insert([{ pos_id, user_id }])
 
     if (error) {
       console.error('Error assigning  Position to Personnel:', error.message)
-      return
+      return { data, error }
     }
 
-    // Refresh the agencies table with updated data
+    // Refresh the position table with the new assignment
+    await getPositionTable(tableOptions ?? { page: 1, itemsPerPage: 10 })
 
-    return data
+    return { data, error: null }
   }
 
   

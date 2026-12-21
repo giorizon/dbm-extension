@@ -215,7 +215,7 @@ export function useForwardToReleasingLogic(props) {
   // ─────────────────────────────────────────────
   const markProcessAccepted = async (combinedDateTime) => {
     const { data, error } = await supabase
-      .from('scoreboard_fad_process')
+      .from('scoreboard_technical_process')
       .update({
         date_forwarded: combinedDateTime,
         level: selectedLevel.value,
@@ -315,6 +315,8 @@ export function useForwardToReleasingLogic(props) {
       isSuccess.value = true
     } catch (err) {
       formErrorMessage.value = err.message || 'Failed to submit the form.'
+      // The page's error dialog watches formAction, so show the error there too.
+      formAction.value.formErrorMessage = formErrorMessage.value
     }
   }
 
