@@ -870,7 +870,8 @@ onMounted(async () => {
                     <td>{{ item.level }}</td>
                      <td>{{ item.status }}</td>
                     <td>
-                      <v-btn 
+                      <v-btn
+                        v-if="item.status?.toLowerCase() === 'pending'"
                         color="lime-darken-1" 
                         class="mr-2"
                         size="small" 
@@ -881,7 +882,8 @@ onMounted(async () => {
                       </v-btn>
                     </td>
                      <td>
-                      <v-btn 
+                      <v-btn
+                        v-if="item.status?.toLowerCase() === 'pending'"
                         color="red-lighten-1" 
                         size="small" 
                         @click="deleteScoreboard(item)"
@@ -945,7 +947,8 @@ onMounted(async () => {
                     <td>{{ item.assignto }}</td>
                     <td>{{ item.status}}</td>
                     <td>
-                      <v-btn 
+                      <v-btn
+                        v-if="item.status?.toLowerCase() === 'pending'"
                         color="lime-darken-1" 
                         class="mr-2"
                         size="small" 
@@ -956,7 +959,8 @@ onMounted(async () => {
                       </v-btn>
                     </td>
                      <td>
-                      <v-btn 
+                      <v-btn
+                        v-if="item.status?.toLowerCase() === 'pending'"
                         color="red-lighten-1" 
                         size="small" 
                         @click="deleteScoreboard(item)"
