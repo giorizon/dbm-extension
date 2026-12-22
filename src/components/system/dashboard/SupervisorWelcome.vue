@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase'
 //import supabase from './supabase';  // Ensure Supabase is properly configured
 import '@/assets/dashboard.css';
+import ArchiveRequestButton from './ArchiveRequestButton.vue';
 
 const userUUID = ref(null);
 const scoreboardData = ref([]);
@@ -177,6 +178,7 @@ onMounted(async () => {
                     <th>Name</th>
                     <th>Agency</th>
                     <th>Status</th>
+                    <th>Archive</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
@@ -193,6 +195,12 @@ onMounted(async () => {
                       >
                         Pending
                       </v-btn>
+                    </td>
+                    <td>
+                      <ArchiveRequestButton
+                        :scoreboard-id="item.scoreboard_id"
+                        :dms-reference-number="item.dms_reference_number"
+                      />
                     </td>
                   </tr>
                 </template>
@@ -214,6 +222,7 @@ onMounted(async () => {
                     <th>Name</th>
                     <th>Agency</th>
                     <th>Status</th>
+                    <th>Archive</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
@@ -230,6 +239,12 @@ onMounted(async () => {
                       >
                         Pending
                       </v-btn>
+                    </td>
+                    <td>
+                      <ArchiveRequestButton
+                        :scoreboard-id="item.scoreboard_id"
+                        :dms-reference-number="item.dms_reference_number"
+                      />
                     </td>
                   </tr>
                 </template>

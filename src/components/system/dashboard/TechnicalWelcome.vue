@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase'
 //import supabase from './supabase';  // Ensure Supabase is properly configured
 import '@/assets/dashboard.css';
+import ArchiveRequestButton from './ArchiveRequestButton.vue';
 
 
 
@@ -100,7 +101,8 @@ const headers = ref([
   { text: 'DMS Reference Number', value: 'dms_reference_number' },
   { text: 'Date Received', value: 'date_received' },
   { text: 'Agency Name', value: 'agency_name' },  // ✅ Corrected ordering
-  { text: 'Status', value: 'status' }
+  { text: 'Status', value: 'status' },
+  { title: 'Archive', key: 'archive', sortable: false }
 ]);
 console.log(scoreboardData.value);
 import { useRouter } from 'vue-router';
@@ -154,6 +156,12 @@ onMounted(async () => {
                     >
                       Process
                     </v-btn>
+                  </template>
+                  <template v-slot:item.archive="{ item }">
+                    <ArchiveRequestButton
+                      :scoreboard-id="item.scoreboard_id"
+                      :dms-reference-number="item.dms_reference_number"
+                    />
                   </template>
                    <template #[`item.date_received`]="{ item }">
                     {{ formatDate2(item.date_received) }}

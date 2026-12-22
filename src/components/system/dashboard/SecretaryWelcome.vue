@@ -5,6 +5,7 @@ import {
     fetchPendingFadSecretary
  } from '@/utils/dashboardScript';
 import '@/assets/dashboard.css';
+import ArchiveRequestButton from './ArchiveRequestButton.vue';
 
 const activeRow = ref('row1');
 const userUUID = ref(null);
@@ -174,6 +175,7 @@ onMounted(async () => {
                     <th>Name</th>
                     <th>Agency</th>
                     <th><b>Action</b></th>
+                    <th>Archive</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
@@ -193,7 +195,12 @@ onMounted(async () => {
                       </v-btn>
                    
                     </td>
-                     
+                    <td>
+                      <ArchiveRequestButton
+                        :scoreboard-id="item.scoreboard_id"
+                        :dms-reference-number="item.dms_reference_number"
+                      />
+                    </td>
                   </tr>
                 </template>
               </v-data-table>

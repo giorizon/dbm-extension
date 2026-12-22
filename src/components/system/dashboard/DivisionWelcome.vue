@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import '@/assets/dashboard.css';
+import ArchiveRequestButton from './ArchiveRequestButton.vue';
 
 
 const userUUID = ref(null);
@@ -131,6 +132,7 @@ onMounted(async () => {
                     <th>Name</th>
                     <th>Agency</th>
                     <th>Action</th>
+                    <th>Archive</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
@@ -149,8 +151,11 @@ onMounted(async () => {
                         Accept
                       </v-btn>
                       </td>
-                      <td>
-                    
+                    <td>
+                      <ArchiveRequestButton
+                        :scoreboard-id="item.scoreboard_id"
+                        :dms-reference-number="item.dms_reference_number"
+                      />
                     </td>
                   </tr>
                 </template>
