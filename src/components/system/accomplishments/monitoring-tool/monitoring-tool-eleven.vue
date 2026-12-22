@@ -574,6 +574,53 @@ const tableContent2 = (dataPayload) => {
       particular: '',
       customHeight: '20px' 
     },
+  );
+  temp1.value = metrics['1'].efficiency;
+  temp2.value = metrics['2'].efficiency;
+  temp3.value = metrics['3'].efficiency;
+  temp4.value = metrics['4'].efficiency;
+  table2Smp.value['1'] = metrics['1'].smp;
+  table2Smp.value['2'] = metrics['2'].smp;
+  table2Smp.value['3'] = metrics['3'].smp;
+  table2Smp.value['4'] = metrics['4'].smp;
+  tempSemVal.value['1'] = first_sem_ave;
+  tempSemVal.value['2'] = second_sem_ave;
+  tempSemVal.value['3'] = year_ave;
+};
+
+const tableContent3 = (dataPayload) => {
+  const { quarterCounts, quarterCounts2, metrics, first_sem_ave, second_sem_ave, year_ave } = dataPayload;
+  const getSafeAverage = (val1, val2) => {
+      const num1 = val1 === '' || val1 === null ? 0 : Number(val1);
+      const num2 = val2 === '' || val2 === null ? 0 : Number(val2);
+      
+      // If both tables are empty for this quarter, return an empty string
+      if (val1 === '' && val2 === '') return ''; 
+      
+      // If one table is empty, don't divide by 2, just return the active table's value
+      if (val1 === '') return num2;
+      if (val2 === '') return num1;
+
+      // Standard Average formula: (A + B) / 2
+      return (num1 + num2) / 2;
+    };
+
+    // 📊 Calculate the true, safe averages across both tables
+    const aveQ1basis = getSafeAverage(temp1.value, metrics['1'].efficiency);
+    const aveQ2basis = getSafeAverage(temp2.value, metrics['2'].efficiency);
+    const aveQ3basis = getSafeAverage(temp3.value, metrics['3'].efficiency);
+    const aveQ4basis = getSafeAverage(temp4.value, metrics['4'].efficiency);
+
+    
+    const aveQ1smps = getSafeAverage(table2Smp.value['1'], metrics['1'].smp);
+    const aveQ2smps = getSafeAverage(table2Smp.value['2'], metrics['2'].smp);
+    const aveQ3smps = getSafeAverage(table2Smp.value['3'], metrics['3'].smp);
+    const aveQ4smps = getSafeAverage(table2Smp.value['4'], metrics['4'].smp);
+
+    const ave1stSem = getSafeAverage(first_sem_ave, tempSemVal.value['1']);
+    const ave2ndSem = getSafeAverage(second_sem_ave, tempSemVal.value['2']);
+    const aveYear = getSafeAverage(year_ave, tempSemVal.value['3']);
+  scoreboardData.value.push(
     {
       particular: 'Dimension: Efficiency',
       isBold: true 
@@ -629,7 +676,7 @@ const tableContent2 = (dataPayload) => {
       allowEdit: true 
     },
     {
-      particular: 'Rating on efficiency  (as Sr. BMS)',
+      particular: 'Rating on efficiency  (as ' + PMS_level.value + ')',
       isRating: true,
       q1_basis: metrics['1'].efficiency+'%', q1_spms: metrics['1'].smp,
       q2_basis: metrics['2'].efficiency+'%', q2_spms: metrics['2'].smp,
@@ -639,112 +686,6 @@ const tableContent2 = (dataPayload) => {
       sem2_spms: second_sem_ave, year_end_spms: year_ave,
       isBold: true,
       isLarge: true,
-    },
-  );
-};
-
-const tableContent3 = (dataPayload) => {
-  const { quarterCounts, quarterCounts2, metrics, first_sem_ave, second_sem_ave, year_ave } = dataPayload;
-  const getSafeAverage = (val1, val2) => {
-      const num1 = val1 === '' || val1 === null ? 0 : Number(val1);
-      const num2 = val2 === '' || val2 === null ? 0 : Number(val2);
-      
-      // If both tables are empty for this quarter, return an empty string
-      if (val1 === '' && val2 === '') return ''; 
-      
-      // If one table is empty, don't divide by 2, just return the active table's value
-      if (val1 === '') return num2;
-      if (val2 === '') return num1;
-
-      // Standard Average formula: (A + B) / 2
-      return (num1 + num2) / 2;
-    };
-
-    // 📊 Calculate the true, safe averages across both tables
-    const aveQ1basis = getSafeAverage(temp1.value, metrics['1'].efficiency);
-    const aveQ2basis = getSafeAverage(temp2.value, metrics['2'].efficiency);
-    const aveQ3basis = getSafeAverage(temp3.value, metrics['3'].efficiency);
-    const aveQ4basis = getSafeAverage(temp4.value, metrics['4'].efficiency);
-
-    
-    const aveQ1smps = getSafeAverage(table2Smp.value['1'], metrics['1'].smp);
-    const aveQ2smps = getSafeAverage(table2Smp.value['2'], metrics['2'].smp);
-    const aveQ3smps = getSafeAverage(table2Smp.value['3'], metrics['3'].smp);
-    const aveQ4smps = getSafeAverage(table2Smp.value['4'], metrics['4'].smp);
-
-    const ave1stSem = getSafeAverage(first_sem_ave, tempSemVal.value['1']);
-    const ave2ndSem = getSafeAverage(second_sem_ave, tempSemVal.value['2']);
-    const aveYear = getSafeAverage(year_ave, tempSemVal.value['3']);
-  scoreboardData.value.push(
-    {
-      particular: 'Review Function as ' + PMS_level.value + '',
-      isBold: true ,
-      isItalic: true
-    },
-    {
-      particular: 'Dimension: Efficiency',
-      isBold: true 
-    },
-   {
-      particular: `Number of requests with complete documents and comprehensive releases acted upon within the prescribed period`,
-      q1_basis: quarterCounts['1'], q1_spms: '',
-      q2_basis: quarterCounts['2'], q2_spms: '', 
-      sem1_spms: '',
-      q3_basis: quarterCounts['3'], q3_spms: '',
-      q4_basis: quarterCounts['4'], q4_spms:'',
-      sem2_spms: '', year_end_spms:'',
-      allowEdit: true 
-    },
-    {
-      particular: `<strong>11 working days</strong> shall be the prescribed period for highly technical transactions`,
-      q1_basis: mtCounts.value['1']['4'], q1_spms: '',
-      q2_basis: mtCounts.value['2']['4'], q2_spms: '', 
-      sem1_spms: '',
-      q3_basis: mtCounts.value['3']['4'], q3_spms: '',
-      q4_basis: mtCounts.value['4']['4'], q4_spms:'',
-      sem2_spms: '', year_end_spms:'',
-      allowEdit: true 
-    },
-    {
-      particular: ` <strong>5 calendar days</strong> for payment for retirement and terminal leave benefits `,
-      q1_basis: mtCounts.value['1']['5'], q1_spms: '',
-      q2_basis: mtCounts.value['2']['5'], q2_spms: '', 
-      sem1_spms: '',
-      q3_basis: mtCounts.value['3']['5'], q3_spms: '',
-      q4_basis: mtCounts.value['4']['5'], q4_spms:'',
-      sem2_spms: '', year_end_spms:'',
-      allowEdit: true 
-    },
-    {
-      particular: ` <strong>Comprehensive releases</strong>  acted upon within the prescribed period  `,
-      q1_basis: mtCounts.value['1']['24'], q1_spms: '',
-      q2_basis: mtCounts.value['2']['24'], q2_spms: '', 
-      sem1_spms: '',
-      q3_basis: mtCounts.value['3']['24'], q3_spms: '',
-      q4_basis: mtCounts.value['4']['24'], q4_spms:'',
-      sem2_spms: '', year_end_spms:'',
-      allowEdit: true 
-    },
-    {
-      particular: `Number of requests with complete documents received and comprehensive releases due for the quarter`,
-      q1_basis: quarterCounts2['1'], q1_spms: '',
-      q2_basis: quarterCounts2['2'], q2_spms: '',
-      sem1_spms: '',
-      q3_basis: quarterCounts2['3'], q3_spms: '',
-      q4_basis: quarterCounts2['4'], q4_spms: '',
-      sem2_spms: '', year_end_spms: '',
-      allowEdit: true 
-    },
-    {
-     particular: 'Rating on Efficiency (as ' + PMS_level.value + ')',
-     isRating: true,
-      q1_basis: metrics['1'].efficiency, q1_spms: metrics['1'].smp,
-      q2_basis: metrics['2'].efficiency, q2_spms: metrics['2'].smp,
-      sem1_spms: first_sem_ave,
-      q3_basis: metrics['3'].efficiency, q3_spms: metrics['3'].smp,
-      q4_basis: metrics['4'].efficiency, q4_spms: metrics['4'].smp,
-      sem2_spms: second_sem_ave, year_end_spms: year_ave,
-      isBold: true
     },
     {
       particular: '',
