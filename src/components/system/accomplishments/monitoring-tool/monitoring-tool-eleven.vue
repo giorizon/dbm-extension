@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useAuthUserStore } from '@/stores/authUser'
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import "@/assets/css/scoreboardMonitoring.css";
+import GeneratingOverlay from './GeneratingOverlay.vue';
 import { formatRatingPercent, formatRatingTwoDecimals } from '@/utils/ratingFormat';
 import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardReport";
 import {
@@ -306,6 +307,18 @@ const generateTable = async (isRecursive = false) => {
     tableContent(computedPayload);
   }
 };
+
+// Shows the loading overlay until the table is ready
+const isGenerating = ref(false);
+const handleGenerate = async () => {
+  if (isGenerating.value) return;
+  isGenerating.value = true;
+  try {
+    await generateTable();
+  } finally {
+    isGenerating.value = false;
+  }
+};
 const tableContent = (dataPayload) => {
   const { quarterCounts, quarterCounts2, metrics, first_sem_ave, second_sem_ave, year_ave } = dataPayload;
 
@@ -438,15 +451,10 @@ const tableContent2 = (dataPayload) => {
 
   scoreboardData.value.push(
     {
-      particular: 'As Technical Staff',
-      isBold: true ,
-      isItalic: true
-    },
-    {
       particular: 'Dimension: Efficiency',
       isBold: true 
     },
-   {
+    {
       particular: `Number of requests with complete documents and comprehensive releases acted upon within the prescribed period`,
       q1_basis: quarterCounts['1'], q1_spms: '',
       q2_basis: quarterCounts['2'], q2_spms: '', 
@@ -457,32 +465,82 @@ const tableContent2 = (dataPayload) => {
       allowEdit: true 
     },
     {
-      particular: `<strong>9 working days</strong> shall be the prescribed period for highly technical transactions`,
-      q1_basis: mtCounts.value['1']['4'], q1_spms: '',
-      q2_basis: mtCounts.value['2']['4'], q2_spms: '', 
+      particular: `<strong>12 working hours</strong> shall be the precsribed period for Simple Transaction/s`,
+      q1_basis: mtCounts.value['1']['1'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['1'], q2_spms: '', 
       sem1_spms: '',
-      q3_basis: mtCounts.value['3']['4'], q3_spms: '',
-      q4_basis: mtCounts.value['4']['4'], q4_spms:'',
+      q3_basis: mtCounts.value['3']['1'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['1'], q4_spms:'',
       sem2_spms: '', year_end_spms:'',
       allowEdit: true 
     },
     {
-      particular: ` <strong>4 calendar days</strong> for payment for retirement and terminal leave benefits `,
-      q1_basis: mtCounts.value['1']['5'], q1_spms: '',
-      q2_basis: mtCounts.value['2']['5'], q2_spms: '', 
+      particular: ` <strong>7.5 working days</strong> shall be the precsribed period for Authority to Purchase Motor Vehicle (APMV)`,
+      q1_basis: mtCounts.value['1']['18'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['18'], q2_spms: '', 
       sem1_spms: '',
-      q3_basis: mtCounts.value['3']['5'], q3_spms: '',
-      q4_basis: mtCounts.value['4']['5'], q4_spms:'',
+      q3_basis: mtCounts.value['3']['18'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['18'], q4_spms:'',
       sem2_spms: '', year_end_spms:'',
       allowEdit: true 
     },
-    {
-      particular: ` <strong>Comprehensive releases</strong>  acted upon within the prescribed period  `,
-      q1_basis: mtCounts.value['1']['24'], q1_spms: '',
-      q2_basis: mtCounts.value['2']['24'], q2_spms: '', 
+     {
+      particular: ` <strong>9 working days</strong> shall be the prescribed period for queries`,
+      q1_basis: mtCounts.value['1']['7'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['7'], q2_spms: '', 
       sem1_spms: '',
-      q3_basis: mtCounts.value['3']['24'], q3_spms: '',
-      q4_basis: mtCounts.value['4']['24'], q4_spms:'',
+      q3_basis: mtCounts.value['3']['7'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['7'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong> shall be the prescribed period for reconsideration on the review of LGU Budget/s`,
+      q1_basis: mtCounts.value['1']['19'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['19'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['19'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['19'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong> shall be the prescribed period for lifting of LGU review findings`,
+      q1_basis: mtCounts.value['1']['16'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['16'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['16'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['16'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong> shall be the prescribed period for review of Corporate Operating Budget (COB)`,
+      q1_basis: mtCounts.value['1']['17'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['17'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['17'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['17'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>9 working days</strong>shall be the prescribed period for Reply Document/Letter Due to Deficiency/ies`,
+      q1_basis: mtCounts.value['1']['46'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['46'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['46'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['46'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>3 working days</strong>shall be the prescribed period for Reply Document/Letter Due to Lacking Documentary Requirements`,
+      q1_basis: mtCounts.value['1']['48'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['48'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['48'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['48'], q4_spms:'',
       sem2_spms: '', year_end_spms:'',
       allowEdit: true 
     },
@@ -497,38 +555,92 @@ const tableContent2 = (dataPayload) => {
       allowEdit: true 
     },
     {
-      particular: 'Rating on efficiency(as specialist)',
+      particular: '',
+      customHeight: '20px' 
+    },
+    {
+      particular: 'Rating on efficiency  (as Technical Staff)',
       isRating: true,
-      q1_basis: metrics['1'].efficiency, q1_spms: metrics['1'].smp,
-      q2_basis: metrics['2'].efficiency, q2_spms: metrics['2'].smp,
+      q1_basis: metrics['1'].efficiency+'%', q1_spms: metrics['1'].smp,
+      q2_basis: metrics['2'].efficiency+'%', q2_spms: metrics['2'].smp,
       sem1_spms: first_sem_ave,
-      q3_basis: metrics['3'].efficiency, q3_spms: metrics['3'].smp,
-      q4_basis: metrics['4'].efficiency, q4_spms: metrics['4'].smp,
+      q3_basis: metrics['3'].efficiency+'%', q3_spms: metrics['3'].smp,
+      q4_basis: metrics['4'].efficiency+'%', q4_spms: metrics['4'].smp,
       sem2_spms: second_sem_ave, year_end_spms: year_ave,
-      isBold: true
+      isBold: true,
+      isLarge: true,
     },
     {
       particular: '',
       customHeight: '20px' 
     },
-    
     {
-      particular: '',
-      customHeight: '20px' 
+      particular: 'Dimension: Efficiency',
+      isBold: true 
+    },
+     {
+      particular: `Number of requests with complete documents and comprehensive releases acted upon within the prescribed period`,
+      q1_basis: quarterCounts['1'], q1_spms: '',
+      q2_basis: quarterCounts['2'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: quarterCounts['3'], q3_spms: '',
+      q4_basis: quarterCounts['4'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: `<strong>14 working hours</strong> shall be the precsribed period for Simple Transaction/s`,
+      q1_basis: mtCounts.value['1']['1'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['1'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['1'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['1'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+    {
+      particular: ` <strong>11 working days</strong>shall be the prescribed period for Reply Document/Letter Due to Deficiency/ies`,
+      q1_basis: mtCounts.value['1']['46'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['46'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['46'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['46'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: ` <strong>4 working days</strong>shall be the prescribed period for Reply Document/Letter Due to Lacking Documentary Requirements`,
+      q1_basis: mtCounts.value['1']['48'], q1_spms: '',
+      q2_basis: mtCounts.value['2']['48'], q2_spms: '', 
+      sem1_spms: '',
+      q3_basis: mtCounts.value['3']['48'], q3_spms: '',
+      q4_basis: mtCounts.value['4']['48'], q4_spms:'',
+      sem2_spms: '', year_end_spms:'',
+      allowEdit: true 
+    },
+     {
+      particular: `Number of requests with complete documents received and comprehensive releases due for the quarter`,
+      q1_basis: quarterCounts2['1'], q1_spms: '',
+      q2_basis: quarterCounts2['2'], q2_spms: '',
+      sem1_spms: '',
+      q3_basis: quarterCounts2['3'], q3_spms: '',
+      q4_basis: quarterCounts2['4'], q4_spms: '',
+      sem2_spms: '', year_end_spms: '',
+      allowEdit: true 
+    },
+    {
+      particular: 'Rating on efficiency  (as Sr. BMS)',
+      isRating: true,
+      q1_basis: metrics['1'].efficiency+'%', q1_spms: metrics['1'].smp,
+      q2_basis: metrics['2'].efficiency+'%', q2_spms: metrics['2'].smp,
+      sem1_spms: first_sem_ave,
+      q3_basis: metrics['3'].efficiency+'%', q3_spms: metrics['3'].smp,
+      q4_basis: metrics['4'].efficiency+'%', q4_spms: metrics['4'].smp,
+      sem2_spms: second_sem_ave, year_end_spms: year_ave,
+      isBold: true,
+      isLarge: true,
     },
   );
-  temp1.value = metrics['1'].efficiency;
-  temp2.value = metrics['2'].efficiency;
-  temp3.value = metrics['3'].efficiency;
-  temp4.value = metrics['4'].efficiency;  
-  table2Smp.value['1'] = metrics['1'].smp;
-  table2Smp.value['2'] = metrics['2'].smp;
-  table2Smp.value['3'] = metrics['3'].smp;
-  table2Smp.value['4'] = metrics['4'].smp;
-  tempSemVal.value['1'] = first_sem_ave;
-  tempSemVal.value['2'] = second_sem_ave;
-  tempSemVal.value['3'] = year_ave;
-
 };
 
 const tableContent3 = (dataPayload) => {
@@ -699,6 +811,7 @@ onMounted(async () => {
   <AlertNotification :form-success-message="formAction.formSuccessMessage"
     :form-error-message="formAction.formErrorMessage"></AlertNotification>
   <v-container>  
+    <GeneratingOverlay :show="isGenerating" />
 <v-row align="center" no-gutters>
   <v-col cols="auto" class="pe-4">
     <v-checkbox 
@@ -757,7 +870,8 @@ onMounted(async () => {
     <v-btn
       class="my-1 header-button"
       prepend-icon="mdi-file-chart"
-      @click="generateTable(false)"
+      @click="handleGenerate"
+      :loading="isGenerating"
       color="green-darken-1"
     >
       Generate Table

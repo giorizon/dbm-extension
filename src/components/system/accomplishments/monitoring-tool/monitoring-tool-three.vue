@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useAuthUserStore } from '@/stores/authUser'
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import "@/assets/css/scoreboardMonitoring.css";
+import GeneratingOverlay from './GeneratingOverlay.vue';
 import { formatRatingPercent, formatRatingTwoDecimals } from '@/utils/ratingFormat';
 import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardReport";
 import {
@@ -285,6 +286,18 @@ const generateTable = async () => {
   }
 );
 };
+
+// Shows the loading overlay until the table is ready
+const isGenerating = ref(false);
+const handleGenerate = async () => {
+  if (isGenerating.value) return;
+  isGenerating.value = true;
+  try {
+    await generateTable();
+  } finally {
+    isGenerating.value = false;
+  }
+};
 // Composition API implementation of the Search Filter
 const filteredScoreboardData = computed(() => {
   if (!search.value) return scoreboardData.value;
@@ -332,6 +345,7 @@ onMounted(async () => {
   <AlertNotification :form-success-message="formAction.formSuccessMessage"
     :form-error-message="formAction.formErrorMessage"></AlertNotification>
   <v-container>
+    <GeneratingOverlay :show="isGenerating" />
  <v-row>
     <v-col cols="auto">
       <v-select
@@ -405,7 +419,8 @@ onMounted(async () => {
     <v-btn
       class="my-1 header-button"
       prepend-icon="mdi-file-chart"
-      @click="generateTable"
+      @click="handleGenerate"
+      :loading="isGenerating"
       color="green-darken-1"
     >
       Generate Table

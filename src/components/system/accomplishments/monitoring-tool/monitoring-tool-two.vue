@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useAuthUserStore } from '@/stores/authUser'
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import "@/assets/css/scoreboardMonitoring.css";
+import GeneratingOverlay from './GeneratingOverlay.vue';
 import { formatRatingPercent, formatRatingTwoDecimals } from '@/utils/ratingFormat';
 import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardReport";
 import {
@@ -304,6 +305,18 @@ const generateTable = async (isRecursive = false) => {
   } 
   else {
     tableContent(computedPayload);
+  }
+};
+
+// Shows the loading overlay until the table is ready
+const isGenerating = ref(false);
+const handleGenerate = async () => {
+  if (isGenerating.value) return;
+  isGenerating.value = true;
+  try {
+    await generateTable();
+  } finally {
+    isGenerating.value = false;
   }
 };
 const tableContent = (dataPayload) => {
@@ -734,6 +747,7 @@ onMounted(async () => {
   <AlertNotification :form-success-message="formAction.formSuccessMessage"
     :form-error-message="formAction.formErrorMessage"></AlertNotification>
   <v-container>  
+    <GeneratingOverlay :show="isGenerating" />
 <v-row align="center" no-gutters>
   <v-col cols="auto" class="pe-4">
     <v-checkbox 
@@ -792,7 +806,8 @@ onMounted(async () => {
     <v-btn
       class="my-1 header-button"
       prepend-icon="mdi-file-chart"
-      @click="generateTable(false)"
+      @click="handleGenerate"
+      :loading="isGenerating"
       color="green-darken-1"
     >
       Generate Table
