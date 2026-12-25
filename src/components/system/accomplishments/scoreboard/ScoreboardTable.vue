@@ -101,6 +101,9 @@ const downtimeValue = ref(null);
 const downtimeRemark = ref(null);
 const processlevel = ref(null);
 const reassignto = ref(null);
+const agencyList = ref([]);
+const agencyId = ref(null);
+const canReassign = ref(true); // "Assign to" can only change while the record is still Pending
 
 const timeDialogForwarded = ref(false);
 const RetimeDialogForwarded = ref(false);
@@ -363,6 +366,24 @@ const fetchFADSubUnits = async () => {
     console.error('Unexpected error fetching FAD Sub Units:', err);
   }
 };
+const fetchAgencies = async () => {
+  const { data, error } = await supabase
+    .from('agency')
+    .select('id, agency_name, user_id')
+    .order('agency_name', { ascending: true });
+  if (error) {
+    console.error('Error fetching agencies:', error);
+    return;
+  }
+  agencyList.value = data;
+};
+// Same behaviour as the Add form: choosing an agency pre-selects the staff assigned to it
+const onReceivingAgencyChange = () => {
+  if (!canReassign.value) return;
+  const selectedAgency = agencyList.value.find(a => a.id === agencyId.value);
+  const assignedUser = staffList.value.find(user => user.id === selectedAgency?.user_id);
+  if (assignedUser) reassignto.value = assignedUser.id;
+};
 const updateReceiving = async () => {
   const result = await  scoreboardUpdate_receiving({
   
@@ -373,7 +394,8 @@ const updateReceiving = async () => {
     datepartreceived: ReDateRec.value,
     timepartforwarded: ReTimeFor.value,
     timepartreceived: ReTimeRec.value,
-    assignto_id: reassignto.value
+    assignto_id: canReassign.value ? reassignto.value : null,
+    agency_id: agencyId.value
   })
   if (result.success) {
     console.log("✅ Update successful")
@@ -581,17 +603,31 @@ const updateScoreboard = async (item) => {
   console.log("Update Owner_id:", userUUID.value);
   console.log("update process_id", item.process_id);
   if(userRole.value === 'Receiving'){
-     showDialog2.value = true;
     reassignto.value= item.assignto_id;
+    canReassign.value = item.status?.toLowerCase() === 'pending';
     console.log("Date Forwarded: ", item.date_forwarded_timestamp)
     console.log("Date Received: ", item.date_received_timestamp)
-    ReDateFor.value =  new Date(item.date_forwarded_timestamp);
-    ReDateRec.value =  new Date(item.date_received_timestamp);
-    ReTimeFor.value = format(new Date(item.date_forwarded_timestamp), 'HH:mm');  
-    ReTimeRec.value = format(new Date(item.date_received_timestamp), 'HH:mm');  
+    ReDateFor.value = item.date_forwarded_timestamp ? new Date(item.date_forwarded_timestamp) : null;
+    ReDateRec.value = item.date_received_timestamp ? new Date(item.date_received_timestamp) : null;
+    ReTimeFor.value = item.date_forwarded_timestamp ? format(new Date(item.date_forwarded_timestamp), 'HH:mm') : '';
+    ReTimeRec.value = item.date_received_timestamp ? format(new Date(item.date_received_timestamp), 'HH:mm') : '';
     dmsReferenceNumber.value = item.dms_reference_number;
     processId.value = item.process_id;
     scoreboardId.value = item.scoreboard_id;
+
+    // Current agency of this record (read straight from the table, so it does not depend on the view's columns)
+    agencyId.value = null;
+    const { data: agencyRow, error: agencyError } = await supabase
+      .from('scoreboard_receiving')
+      .select('agency_id')
+      .eq('id', item.scoreboard_id)
+      .maybeSingle();
+    if (agencyError) {
+      console.error("❌ Error fetching the agency of this record:", agencyError);
+    } else {
+      agencyId.value = agencyRow?.agency_id ?? null;
+    }
+    showDialog2.value = true;
   }
   else{
     if (item.level === 'Individual') {
@@ -818,6 +854,7 @@ onMounted(async () => {
   await fetchTransactionTypes();
   await fetchSupportServices();
   await fetchFADSubUnits();
+  await fetchAgencies();
 });
 </script>
 
@@ -936,7 +973,7 @@ onMounted(async () => {
                     <th>Data Forwarded</th>
                     <th>Assign to</th>
                      <th>Status</th>
-                    <th style = "text-align: center;" colspan ="2">Action</th>
+                    <th style = "text-align: center;">Action</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
@@ -946,26 +983,14 @@ onMounted(async () => {
                     <td>{{ item.date_forwarded }}</td>
                     <td>{{ item.assignto }}</td>
                     <td>{{ item.status}}</td>
-                    <td>
+                    <td style = "text-align: center;">
                       <v-btn
-                        v-if="item.status?.toLowerCase() === 'pending'"
                         color="lime-darken-1" 
-                        class="mr-2"
                         size="small" 
                         @click="updateScoreboard(item)"
                       >
                        <v-icon left >mdi-pencil</v-icon>
                         Edit
-                      </v-btn>
-                    </td>
-                     <td>
-                      <v-btn
-                        v-if="item.status?.toLowerCase() === 'pending'"
-                        color="red-lighten-1" 
-                        size="small" 
-                        @click="deleteScoreboard(item)"
-                      ><v-icon left>mdi-delete</v-icon>
-                        Delete
                       </v-btn>
                     </td>
                   </tr>
@@ -980,7 +1005,7 @@ onMounted(async () => {
                     <th>Assign to</th>
                     <th>Transaction</th>
                      <th>Status</th>
-                    <th style = "text-align: center;" colspan ="2">Action</th>
+                    <th style = "text-align: center;">Action</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
@@ -991,24 +1016,14 @@ onMounted(async () => {
                     <td>{{ item.assignto }}</td>
                     <td>{{ item.sub_unit_name }}</td>
                     <td>{{ item.status}}</td>
-                    <td>
+                    <td style = "text-align: center;">
                       <v-btn 
                         color="lime-darken-1" 
-                        class="mr-2"
                         size="small" 
                         @click="updateScoreboardFAD(item)"
                       >
                        <v-icon left >mdi-pencil</v-icon>
                         Edit
-                      </v-btn>
-                    </td>
-                     <td>
-                      <v-btn 
-                        color="red-lighten-1" 
-                        size="small" 
-                        @click="goToAddScoreboard(item)"
-                      ><v-icon left>mdi-delete</v-icon>
-                        Delete
                       </v-btn>
                     </td>
                   </tr>
@@ -1247,6 +1262,20 @@ onMounted(async () => {
           </v-col>
           <v-col>
                <v-select 
+                label="Agency Name" 
+                :items="agencyList" 
+                item-title="agency_name"
+                item-value="id"
+                :rules="[requiredValidator]" 
+                outlined 
+                v-model="agencyId"
+                @update:modelValue="onReceivingAgencyChange"
+              />
+            </v-col>
+          </v-row>
+          <v-row>
+          <v-col cols="6">
+               <v-select 
                 label="Assign to" 
                 :items="staffList" 
                 item-title="name"
@@ -1254,6 +1283,9 @@ onMounted(async () => {
                 :rules="[requiredValidator]" 
                 outlined 
                 v-model="reassignto"
+                :disabled="!canReassign"
+                :hint="canReassign ? '' : 'Cannot be changed once the record is no longer Pending'"
+                :persistent-hint="!canReassign"
               />
             </v-col>
           </v-row>
