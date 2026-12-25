@@ -1,7 +1,7 @@
 import supabase from '@/components/system/accomplishments/scoreboard/supabase'
 import { format } from 'date-fns'
 
-// assignto_id: pass null to leave the assignee unchanged (used once a record is no longer Pending)
+// assignto_id: pass null to leave the assignee unchanged
 // agency_id:   pass null to leave the agency unchanged
 export async function scoreboardUpdate_receiving({ 
  process_id, scoreboard_id, dms_reference_number, datepartforwarded, datepartreceived, timepartforwarded, timepartreceived, assignto_id, agency_id 

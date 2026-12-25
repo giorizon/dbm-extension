@@ -103,7 +103,6 @@ const processlevel = ref(null);
 const reassignto = ref(null);
 const agencyList = ref([]);
 const agencyId = ref(null);
-const canReassign = ref(true); // "Assign to" can only change while the record is still Pending
 
 const timeDialogForwarded = ref(false);
 const RetimeDialogForwarded = ref(false);
@@ -377,10 +376,12 @@ const fetchAgencies = async () => {
   }
   agencyList.value = data;
 };
-// Same behaviour as the Add form: choosing an agency pre-selects the staff assigned to it
-const onReceivingAgencyChange = () => {
-  if (!canReassign.value) return;
-  const selectedAgency = agencyList.value.find(a => a.id === agencyId.value);
+// Each agency has an assigned personnel (agency.user_id). When the agency is changed,
+// "Assign to" switches to that person. It stays editable, so it can still be changed
+// by hand (e.g. when the assigned personnel changes because of real-world circumstances).
+// An agency with no assigned personnel leaves the current "Assign to" as it is.
+const onReceivingAgencyChange = (newAgencyId) => {
+  const selectedAgency = agencyList.value.find(a => a.id === newAgencyId);
   const assignedUser = staffList.value.find(user => user.id === selectedAgency?.user_id);
   if (assignedUser) reassignto.value = assignedUser.id;
 };
@@ -394,7 +395,7 @@ const updateReceiving = async () => {
     datepartreceived: ReDateRec.value,
     timepartforwarded: ReTimeFor.value,
     timepartreceived: ReTimeRec.value,
-    assignto_id: canReassign.value ? reassignto.value : null,
+    assignto_id: reassignto.value,
     agency_id: agencyId.value
   })
   if (result.success) {
@@ -604,7 +605,6 @@ const updateScoreboard = async (item) => {
   console.log("update process_id", item.process_id);
   if(userRole.value === 'Receiving'){
     reassignto.value= item.assignto_id;
-    canReassign.value = item.status?.toLowerCase() === 'pending';
     console.log("Date Forwarded: ", item.date_forwarded_timestamp)
     console.log("Date Received: ", item.date_received_timestamp)
     ReDateFor.value = item.date_forwarded_timestamp ? new Date(item.date_forwarded_timestamp) : null;
@@ -1283,9 +1283,6 @@ onMounted(async () => {
                 :rules="[requiredValidator]" 
                 outlined 
                 v-model="reassignto"
-                :disabled="!canReassign"
-                :hint="canReassign ? '' : 'Cannot be changed once the record is no longer Pending'"
-                :persistent-hint="!canReassign"
               />
             </v-col>
           </v-row>
