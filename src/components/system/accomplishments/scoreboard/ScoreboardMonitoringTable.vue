@@ -9,6 +9,7 @@ import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardRepor
 import "@/assets/css/scoreboardMonitoring.css";
 import PeriodModeSelector from "@/components/common/PeriodModeSelector.vue";
 import { usePeriodSelection } from "@/composables/scoreboard/usePeriodSelection";
+import { rowNumber } from "@/utils/rowNumber";
 
 import {
   quarter,
@@ -179,7 +180,7 @@ onMounted(async () => {
                     </td>
                     </template>
                     <template v-else>
-                        <td contenteditable="true" >{{ index + 1 }}</td>
+                        <td contenteditable="true" >{{ rowNumber(items, index) }}</td>
                         <td contenteditable="true">{{ item.short_name_ipar }}-{{ item.initials_ipar }}</td>
                         <td contenteditable="true">{{ item.agency }}</td>   
                         <td contenteditable="true">{{ item.nature }}</td>  
