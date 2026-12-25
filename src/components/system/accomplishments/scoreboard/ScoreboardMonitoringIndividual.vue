@@ -7,6 +7,8 @@ import { useScoreboardTable } from "@/composables/scoreboard/scoreboardTable";
 import { useScoreboardStore } from "@/stores/scoreboard";
 import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardReport";
 import "@/assets/css/scoreboardMonitoring.css";
+import PeriodModeSelector from "@/components/common/PeriodModeSelector.vue";
+import { usePeriodSelection } from "@/composables/scoreboard/usePeriodSelection";
 import {
   quarter,
   reportYear,
@@ -30,6 +32,8 @@ const selectedYear = ref(null);
 const scoreboardStore = useScoreboardStore();
 const { onLoadItems, tableOptions, formAction, isDialogVisible, onConfirmDelete } = useScoreboardTable();
 const { dateRange, selectedYearName } = useSelectedLabels(selQuarter, selectedYear);
+// Report by quarter (default) or by a custom From / To date range
+const { periodMode, fromDate, toDate, periodLabel, periodYearLabel, customRange } = usePeriodSelection(dateRange, selectedYearName);
 
 // Extracted composable
 const { 
@@ -47,10 +51,10 @@ const {
   //printSection
 } = useScoreboardReport();
 
-const generateTable2 = () => executeGenerateTable(selQuarter.value, selectedYear.value, 'Individual');
+const generateTable2 = () => executeGenerateTable(selQuarter.value, selectedYear.value, 'Individual', customRange());
 
 const handleExportToExcel = () => {
-  exportToExcel(dateRange.value, selectedYearName.value, {
+  exportToExcel(periodLabel.value, periodYearLabel.value, {
     rdName: RD_name.value,
     rdPos: RD_pos.value,
     extensionName: ExtensionName.value
@@ -75,7 +79,8 @@ onMounted(async () => {
     :form-error-message="formAction.formErrorMessage"></AlertNotification>
   <v-container>
     <v-row align="center">
-       <v-col cols="auto">
+       <PeriodModeSelector v-model:mode="periodMode" v-model:from="fromDate" v-model:to="toDate" />
+        <v-col cols="auto" v-if="periodMode === 'quarter'">
            <v-select
             class="header-selector"
             v-model="selQuarter"
@@ -85,7 +90,7 @@ onMounted(async () => {
             label="Select Quarter"
           />
         </v-col>
-         <v-col cols="auto">
+         <v-col cols="auto" v-if="periodMode === 'quarter'">
           <v-select
             class="header-selector"
             :items="reportYear"
@@ -131,7 +136,7 @@ onMounted(async () => {
             <v-col>
                  <div><span class = "header-name">{{individual_name}}</span></div>
                   <div><span class = "header-title1">List of requests received and acted transaction</span></div>
-                <div><span class = "header-title2">For the Period Covered <span id = "sel-quarter">{{ dateRange }}</span>, <span id="sel-year">{{ selectedYearName }}</span></span></div>
+                <div><span class = "header-title2">For the Period Covered <span id = "sel-quarter">{{ periodLabel }}</span><template v-if="periodYearLabel">, <span id="sel-year">{{ periodYearLabel }}</span></template></span></div>
             </v-col>
         </v-row>
     </v-container>

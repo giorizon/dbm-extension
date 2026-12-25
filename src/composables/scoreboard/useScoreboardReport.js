@@ -4,6 +4,7 @@ import { saveAs } from 'file-saver';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import { formatDate, formatTime, reportYear } from '@/utils/scoreboardHelpers';
 import { parseRatingNumber, ratingPercentDecimals } from '@/utils/ratingFormat';
+import { resolvePeriod, applyPeriodFilter, validateRange } from '@/utils/periodRange';
 
 // ----------------------------------------------------
 // Excel helpers (used by the Monitoring Tool exports)
@@ -212,14 +213,20 @@ export function useScoreboardReport() {
   };
 
   // Helper date range calculator
-  function getQuarterDateRange(year, quarter) {
-    const ranges = {
-      1: [`${year}-01-01`, `${year}-03-31`],
-      2: [`${year}-04-01`, `${year}-06-30`],
-      3: [`${year}-07-01`, `${year}-09-30`],
-      4: [`${year}-10-01`, `${year}-12-31`],
-    };
-    return ranges[quarter];
+  // Checks the period the user picked (quarter + year, or a custom From / To range).
+  // Returns the period to query, or null after telling the user what is missing.
+  function pickPeriod(selQuarter, selectedYear, customRange) {
+    if (customRange) {
+      const rangeError = validateRange(customRange.from, customRange.to);
+      if (rangeError) {
+        alert(`⚠️ ${rangeError}`);
+        return null;
+      }
+    } else if (!selQuarter || !selectedYear) {
+      alert("⚠️ Please select both a quarter and a year before generating the report.");
+      return null;
+    }
+    return resolvePeriod({ quarter: selQuarter, year: selectedYear, range: customRange });
   }
 
   // Calculate work duration text string
@@ -232,19 +239,17 @@ export function useScoreboardReport() {
   }
 
   // Generate Table Data
-  const generateTable = async (selQuarter, selectedYear) => {
-    if (!selQuarter || !selectedYear) {
-      alert("⚠️ Please select both a quarter and a year before generating the report.");
-      return;
-    }
-    const [startDate, endDate] = getQuarterDateRange(selectedYear, selQuarter);
+  // customRange: { from, to } for a custom date range, or null to use the quarter + year
+  const generateTable = async (selQuarter, selectedYear, customRange = null) => {
+    const period = pickPeriod(selQuarter, selectedYear, customRange);
+    if (!period) return;
 
     const [sectionOne, sectionTwo, sectionThree, sectionFour, sectionFive] = await Promise.all([
-      supabase.from('view_section_one').select('*').gte('date_released', startDate).lte('date_released', endDate),
-      supabase.from('view_section_two').select('*').gte('date_released', startDate).lte('date_released', endDate),
-      supabase.from('view_section_three').select('*').gte('date_released', startDate).lte('date_released', endDate),
-      supabase.from('view_section_four').select('*').gte('date_released', startDate).lte('date_released', endDate),
-      supabase.from('view_section_five').select('*').gte('date_released', startDate).lte('date_released', endDate)
+      applyPeriodFilter(supabase.from('view_section_one').select('*'), 'date_released', period),
+      applyPeriodFilter(supabase.from('view_section_two').select('*'), 'date_released', period),
+      applyPeriodFilter(supabase.from('view_section_three').select('*'), 'date_released', period),
+      applyPeriodFilter(supabase.from('view_section_four').select('*'), 'date_released', period),
+      applyPeriodFilter(supabase.from('view_section_five').select('*'), 'date_released', period)
     ]);
 
     if (sectionOne.error) return console.error('Error fetching section one:', sectionOne.error);
@@ -327,11 +332,10 @@ export function useScoreboardReport() {
     scoreboardData1.value = processedData;
   };
 
-  const generateTable2 = async (selQuarter, selectedYear, userRole) => {
-    if (!selQuarter || !selectedYear) {
-      alert("⚠️ Please select both a quarter and a year before generating the report.");
-      return;
-    }
+  // customRange: { from, to } for a custom date range, or null to use the quarter + year
+  const generateTable2 = async (selQuarter, selectedYear, userRole, customRange = null) => {
+    const period = pickPeriod(selQuarter, selectedYear, customRange);
+    if (!period) return;
 
     let allowedScoreboardIds = [];
 
@@ -378,14 +382,12 @@ export function useScoreboardReport() {
       return;
     }
 
-    const [startDate, endDate] = getQuarterDateRange(selectedYear, selQuarter);
-
     const [sectionOne, sectionTwo, sectionThree, sectionFour, sectionFive] = await Promise.all([
-      supabase.from('view_section_one').select('*').gte('date_released', startDate).lte('date_released', endDate).in('scoreboard_id', allowedScoreboardIds),
-      supabase.from('view_section_two').select('*').gte('date_released', startDate).lte('date_released', endDate).in('scoreboard_id', allowedScoreboardIds),
-      supabase.from('view_section_three').select('*').gte('date_released', startDate).lte('date_released', endDate).in('scoreboard_id', allowedScoreboardIds),
-      supabase.from('view_section_four').select('*').gte('date_released', startDate).lte('date_released', endDate).in('scoreboard_id', allowedScoreboardIds),
-      supabase.from('view_section_five').select('*').gte('date_released', startDate).lte('date_released', endDate).in('scoreboard_id', allowedScoreboardIds)
+      applyPeriodFilter(supabase.from('view_section_one').select('*'), 'date_released', period).in('scoreboard_id', allowedScoreboardIds),
+      applyPeriodFilter(supabase.from('view_section_two').select('*'), 'date_released', period).in('scoreboard_id', allowedScoreboardIds),
+      applyPeriodFilter(supabase.from('view_section_three').select('*'), 'date_released', period).in('scoreboard_id', allowedScoreboardIds),
+      applyPeriodFilter(supabase.from('view_section_four').select('*'), 'date_released', period).in('scoreboard_id', allowedScoreboardIds),
+      applyPeriodFilter(supabase.from('view_section_five').select('*'), 'date_released', period).in('scoreboard_id', allowedScoreboardIds)
     ]);
 
     if (sectionOne.error) return console.error('Error fetching section one:', sectionOne.error);
@@ -509,7 +511,7 @@ export function useScoreboardReport() {
     // 1. PAGE TITLE HEADER
     worksheet.addRow([individual_name.value || 'Department of Budget and Management RO XIII']);
     worksheet.addRow(['List of requests received and acted transaction']);
-    worksheet.addRow([`For the Period Covered ${dateRange}, ${selectedYearName}`]);
+    worksheet.addRow([`For the Period Covered ${[dateRange, selectedYearName].filter(Boolean).join(', ')}`]);
     worksheet.addRow([]); // Blank spacing row
 
     worksheet.getCell('A1').font = { bold: true, size: 14 };
@@ -687,9 +689,15 @@ export function useScoreboardReport() {
     const blob = new Blob([buffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     });
-    saveAs(blob, `Scoreboard_Monitoring_${dateRange}, ${selectedYearName || 'Report'}.xlsx`);
+    saveAs(blob, `Scoreboard_Monitoring_${[dateRange, selectedYearName].filter(Boolean).join(', ') || 'Report'}.xlsx`);
   };
   // For Monitoring Tool 1 export
+  // Monitoring Tool exports: "January 1 to March 31, 2026" for a quarter report. A custom date range
+  // is passed with no year, since its dates already carry theirs.
+  const periodCoveredText = (fromDate, toDate, year) => [`${fromDate} to ${toDate}`, year].filter(Boolean).join(', ');
+  const periodFileSuffix = (fromDate, toDate, year) =>
+    year ? `_${year}` : (fromDate && toDate ? `_${fromDate} to ${toDate}` : '');
+
   const exportToExcelMT1 = async (fromDate = '', toDate = '', selectedYearName = '', filteredData = [], options = {}) => {
     if (!filteredData || filteredData.length === 0) {
       alert("⚠️ No data available to export.");
@@ -714,7 +722,7 @@ export function useScoreboardReport() {
     // 1. PAGE TITLE BLOCK
     // ----------------------------------------------------
     worksheet.addRow(['MONITORING TOOL 1: LGU BUDGET REVIEW']);
-    worksheet.addRow([`FOR THE PERIOD COVERED ${fromDate} to ${toDate}, ${selectedYearName}`]);
+    worksheet.addRow([`FOR THE PERIOD COVERED ${periodCoveredText(fromDate, toDate, selectedYearName)}`]);
     worksheet.addRow([]); // Blank spacing row
 
     worksheet.getCell('A1').font = { bold: true, size: 14 };
@@ -962,8 +970,7 @@ export function useScoreboardReport() {
     // ----------------------------------------------------
     // 6. GENERATE AND SAVE FILE
     // ----------------------------------------------------
-    const yearPart = selectedYearName ? `_${selectedYearName}` : '';
-    const fileName = `Monitoring_Tool_one${yearPart}.xlsx`;
+    const fileName = `Monitoring_Tool_one${periodFileSuffix(fromDate, toDate, selectedYearName)}.xlsx`;
 
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], {
@@ -1021,7 +1028,7 @@ export function useScoreboardReport() {
     // 1. PAGE TITLE BLOCK
     // ----------------------------------------------------
     worksheet.addRow([title]);
-    worksheet.addRow([`FOR THE PERIOD COVERED ${fromDate} to ${toDate}, ${selectedYearName}`]);
+    worksheet.addRow([`FOR THE PERIOD COVERED ${periodCoveredText(fromDate, toDate, selectedYearName)}`]);
     worksheet.addRow([]); // Blank spacing row
 
     worksheet.getCell('A1').font = { bold: true, size: 14 };
@@ -1193,8 +1200,7 @@ export function useScoreboardReport() {
     // ----------------------------------------------------
     // 6. GENERATE AND SAVE FILE
     // ----------------------------------------------------
-    const yearPart = selectedYearName ? `_${selectedYearName}` : '';
-    const fileName = `${fileBase}${yearPart}.xlsx`;
+    const fileName = `${fileBase}${periodFileSuffix(fromDate, toDate, selectedYearName)}.xlsx`;
 
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], {

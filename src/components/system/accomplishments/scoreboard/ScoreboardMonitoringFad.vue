@@ -26,6 +26,9 @@ import {
   RD_pos,
   divisionChief,
 } from '@/utils/scoreboardHelpers';
+import PeriodModeSelector from "@/components/common/PeriodModeSelector.vue";
+import { usePeriodSelection } from "@/composables/scoreboard/usePeriodSelection";
+import { resolvePeriod, applyPeriodFilter, validateRange } from "@/utils/periodRange";
 
 const dialog = ref(false);
 const search = ref('');
@@ -37,32 +40,33 @@ const isDialogVisible = ref(false);
 const selQuarter = ref(null);
 const selectedYear = ref(null);
 const { dateRange, selectedYearName } = useSelectedLabels(selQuarter, selectedYear);
+// Report by quarter (default) or by a custom From / To date range
+const { periodMode, fromDate, toDate, periodLabel, periodYearLabel, customRange } = usePeriodSelection(dateRange, selectedYearName);
 const scoreboardData = ref([]);
 
-function getQuarterDateRange(year, quarter) {
-  const ranges = {
-    1: [`${year}-01-01`, `${year}-03-31`],
-    2: [`${year}-04-01`, `${year}-06-30`],
-    3: [`${year}-07-01`, `${year}-09-30`],
-    4: [`${year}-10-01`, `${year}-12-31`],
-  };
-  return ranges[quarter];
-}
-
 const generateTable = async () => {
-  if (!selQuarter.value || !selectedYear.value) {
+  const range = customRange();
+  if (range) {
+    const rangeError = validateRange(range.from, range.to);
+    if (rangeError) {
+      alert(`⚠️ ${rangeError}`);
+      return;
+    }
+  } else if (!selQuarter.value || !selectedYear.value) {
       alert("⚠️ Please select both a quarter and a year before generating the report.");
     return;
   }
 
-  const [startDate, endDate] = getQuarterDateRange(selectedYear.value, selQuarter.value );
+  const period = resolvePeriod({ quarter: selQuarter.value, year: selectedYear.value, range });
 
-  const { data, error } = await supabase
-    .from('view_scoreboard_individual')
-    .select('*')
-    .eq('owner_id', userUUID.value)
-    .gte('date_released', startDate)
-    .lte('date_released', endDate);
+  const { data, error } = await applyPeriodFilter(
+    supabase
+      .from('view_scoreboard_individual')
+      .select('*')
+      .eq('owner_id', userUUID.value),
+    'date_released',
+    period
+  );
     
   if (error) return console.error("Error fetching data:", error);
   scoreboardData.value = data.map(row => {
@@ -119,7 +123,8 @@ onMounted(async () => {
     <h1>Finance and Administrative Division</h1>
   <v-container>
     <v-row align="center">
-        <v-col cols="auto">
+        <PeriodModeSelector v-model:mode="periodMode" v-model:from="fromDate" v-model:to="toDate" />
+        <v-col cols="auto" v-if="periodMode === 'quarter'">
            <v-select
             class="header-selector"
             v-model="selQuarter"
@@ -129,7 +134,7 @@ onMounted(async () => {
             label="Select Quarter"
           />
         </v-col>
-         <v-col cols="auto">
+         <v-col cols="auto" v-if="periodMode === 'quarter'">
           <v-select
             class="header-selector"
             :items="reportYear"
@@ -168,7 +173,7 @@ onMounted(async () => {
             <v-col>
                  <div><span class = "header-name">{{individual_name}}</span></div>
                   <div><span class = "header-title1">List of requests received and acted transaction</span></div>
-                <div><span class = "header-title2">For the Period Covered <span id = "sel-quarter">{{ dateRange }}</span>, <span id="sel-year">{{ selectedYearName }}</span></span></div>
+                <div><span class = "header-title2">For the Period Covered <span id = "sel-quarter">{{ periodLabel }}</span><template v-if="periodYearLabel">, <span id="sel-year">{{ periodYearLabel }}</span></template></span></div>
             </v-col>
         </v-row>
     </v-container>

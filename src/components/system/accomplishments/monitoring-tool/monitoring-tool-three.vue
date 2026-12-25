@@ -6,6 +6,9 @@ import "@/assets/css/scoreboardMonitoring.css";
 import GeneratingOverlay from './GeneratingOverlay.vue';
 import { formatRatingPercent, formatRatingTwoDecimals } from '@/utils/ratingFormat';
 import { useScoreboardReport } from "@/composables/scoreboard/useScoreboardReport";
+import PeriodModeSelector from '@/components/common/PeriodModeSelector.vue';
+import { usePeriodSelection } from '@/composables/scoreboard/usePeriodSelection';
+import { quarterSlices, applyQuarterFilter, formatDateLabel } from '@/utils/periodRange';
 import {
   //formatDate,
  // formatTime,
@@ -48,6 +51,14 @@ const from_date = ref('');
 const to_date = ref('');
 const scoreboardData = ref([]);
 const selectedQuarters = ref([]);
+// Report by quarter (default) or by a custom From / To date range
+const { periodMode, fromDate, toDate } = usePeriodSelection(dateRange, selectedYearName);
+// Set while a custom range is reported: { from, to, slices }, slices = the part of each quarter inside the range
+const activeRange = ref(null);
+// Quarter columns to fill: the ones the range touches, or the ticked checkboxes
+const activeQuarters = () => (activeRange.value ? Object.keys(activeRange.value.slices) : selectedQuarters.value);
+// Limits a view query to one quarter column: quarter + year, or that quarter's slice of the range
+const inPeriod = (query, quarter) => applyQuarterFilter(query, quarter, selectedYear.value, activeRange.value?.slices);
 const select_role = ref(null);
 const isSelectVisible = ref(false);
 const PMS_level = ref('');
@@ -79,13 +90,11 @@ const processQuarterData = async (quarter) => {  // rows forwarded within the pr
 
   // Each tot_id has its own limit for the user's level
   for (const tot_id of tot_ids) {
-    const { error, count } = await supabase
+    const { error, count } = await inPeriod(supabase
       .from('view_mt3')
-      .select('*', { count: 'exact', head: true })
-      .eq('quarter', quarter)
+      .select('*', { count: 'exact', head: true }), quarter)
       .eq('owner_id', userUUID.value)
       .eq('level', PMS_level.value)
-      .eq('year', selectedYear.value)
       .eq('tot_id', tot_id)
       .lt('forwarded_days', limits[tot_id]);
 
@@ -103,12 +112,10 @@ const processQuarterData = async (quarter) => {  // rows forwarded within the pr
 const processQuarterData2 = async (quarter) => {  //function for less than and greater than 35
   console.log(`Running logic dynamically for: ${quarter}`);
   
-  const { data, error, count } = await supabase
+  const { data, error, count } = await inPeriod(supabase
     .from('view_mt3')
-    .select('*', { count: 'exact' }) 
-    .eq('quarter', quarter)
+    .select('*', { count: 'exact' }), quarter)
     .eq('owner_id', userUUID.value)
-    .eq('year', selectedYear.value)
     .eq('level', PMS_level.value);
 
   if (error) {
@@ -136,17 +143,26 @@ const handleRoleChange = (SelectRole) => {
 };
 const generateTable = async () => {
 
-  if (!selectedYear.value && (!selectedQuarters.value || selectedQuarters.value.length === 0)) {
-    alert("Please select a Year and check at least one Quarter before generating the table.");
-    return; 
-  } 
-  if (!selectedYear.value) {
-    alert("Please select a Year");
+  // A custom date range replaces the year and quarter checkboxes
+  const range = periodMode.value === 'range' ? quarterSlices(fromDate.value, toDate.value) : null;
+  if (range?.error) {
+    alert(range.error);
     return;
   }
-  if (!selectedQuarters.value || selectedQuarters.value.length === 0) {
-    alert("Please select at least one Quarter checkbox.");
-    return;
+
+  if (!range) {
+    if (!selectedYear.value && (!selectedQuarters.value || selectedQuarters.value.length === 0)) {
+      alert("Please select a Year and check at least one Quarter before generating the table.");
+      return; 
+    } 
+    if (!selectedYear.value) {
+      alert("Please select a Year");
+      return;
+    }
+    if (!selectedQuarters.value || selectedQuarters.value.length === 0) {
+      alert("Please select at least one Quarter checkbox.");
+      return;
+    }
   }
 
   if (!prescribedLimits[PMS_level.value]) {
@@ -154,14 +170,16 @@ const generateTable = async () => {
     return;
   }
 
+  activeRange.value = range ? { from: fromDate.value, to: toDate.value, slices: range.slices } : null;
+
   scoreboardData.value = [];
 
-  console.log("User selected these quarters:", selectedQuarters.value);
+  console.log("User selected these quarters:", activeQuarters());
   
   const quarterCounts = { '1': 0, '2': 0, '3': 0, '4': 0 };
   const quarterCounts2 = { '1': 0, '2': 0, '3': 0, '4': 0 };
   
-  for (const quarter of selectedQuarters.value) {
+  for (const quarter of activeQuarters()) {
     const within_prescribed = await processQuarterData(quarter);
     const all_PMS = await processQuarterData2(quarter);
     quarterCounts[quarter] = within_prescribed; 
@@ -196,7 +214,7 @@ const generateTable = async () => {
   };
 
   // Check if all 4 quarters are currently active
-  const allQuartersSelected = selectedQuarters.value && selectedQuarters.value.length === 4;
+  const allQuartersSelected = activeQuarters().length === 4;
 
   const first_sem_ave = calculateAverage([metrics['1'].smp, metrics['2'].smp]);
   const second_sem_ave = calculateAverage([metrics['3'].smp, metrics['4'].smp]);
@@ -230,6 +248,11 @@ const generateTable = async () => {
     }
   else if (selectedQuarters.value.includes('1')) {
     to_date.value = 'March 31'
+  }
+  // A custom date range shows its own From and To dates
+  if (activeRange.value) {
+    from_date.value = formatDateLabel(activeRange.value.from);
+    to_date.value = formatDateLabel(activeRange.value.to);
   }
 //end-For period coverage
   scoreboardData.value.push(
@@ -317,7 +340,7 @@ const handleExportToExcel = () => {
   exportToExcelMT3(
     from_date.value,
     to_date.value,
-    selectedYearName.value,
+    activeRange.value ? '' : selectedYearName.value,
     filteredScoreboardData.value,
     {
       individualName: individual_name.value,
@@ -361,7 +384,10 @@ onMounted(async () => {
           />
     </v-col>
 </v-row>   
-<v-row align="center" no-gutters>
+<v-row align="center" class="mb-1">
+  <PeriodModeSelector v-model:mode="periodMode" v-model:from="fromDate" v-model:to="toDate" />
+</v-row>
+<v-row v-if="periodMode === 'quarter'" align="center" no-gutters>
   <v-col cols="auto" class="pe-4">
     <v-checkbox 
       v-model="selectedQuarters" 
@@ -402,7 +428,7 @@ onMounted(async () => {
     ></v-checkbox>
   </v-col>
 </v-row>
-<v-row>
+<v-row v-if="periodMode === 'quarter'">
     <v-col cols="auto">
       <v-select
             class="header-selector"
@@ -453,7 +479,7 @@ onMounted(async () => {
         <v-row>
             <v-col>
                  <div><span class = "header-name">MONITORING TOOL 3: AGENCY PERFORMANCE REVIEW</span></div>
-                <div><span class = "header-title2">FOR THE PEROIOD COVERED <span id = "sel-quarter">{{ from_date }}</span> to <span id = "sel-quarter">{{ to_date }}</span>, <span id="sel-year">{{ selectedYearName }}</span></span></div>
+                <div><span class = "header-title2">FOR THE PEROIOD COVERED <span id = "sel-quarter">{{ from_date }}</span> to <span id = "sel-quarter">{{ to_date }}</span><template v-if="!activeRange">, <span id="sel-year">{{ selectedYearName }}</span></template></span></div>
             </v-col>
         </v-row>
     </v-container>
