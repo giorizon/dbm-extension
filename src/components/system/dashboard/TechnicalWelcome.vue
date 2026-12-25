@@ -98,10 +98,10 @@ const fetchScoreboardData = async () => {
 };
 
 const headers = ref([
-  { text: 'DMS Reference Number', value: 'dms_reference_number' },
-  { text: 'Date Received', value: 'date_received' },
-  { text: 'Agency Name', value: 'agency_name' },  // ✅ Corrected ordering
-  { text: 'Status', value: 'status' },
+  { title: 'DMS Reference Number', value: 'dms_reference_number' },
+  { title: 'Date Received', value: 'date_received' },
+  { title: 'Agency Name', value: 'agency_name' },  // ✅ Corrected ordering
+  { title: 'Status', value: 'status' },
   { title: 'Archive', key: 'archive', sortable: false }
 ]);
 console.log(scoreboardData.value);
