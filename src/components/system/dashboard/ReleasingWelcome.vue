@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import '@/assets/dashboard.css';
+import DmsOverview from '@/components/common/DmsOverview.vue';
 
 const validationError = ref("")
 const isSuccess = ref(false)
@@ -423,6 +424,8 @@ const activeRow = ref('row1') // default to row 1
 <template>
   
  <v-card-text>
+    <DmsOverview class="mb-6" />
+
     <v-row>
               <!-- Control Buttons -->
             <v-btn @click="activeRow = 'row1'" :color="activeRow === 'row1' ? 'primary' : 'default'" class="me-2">

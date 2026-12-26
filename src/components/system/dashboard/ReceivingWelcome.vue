@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import '@/assets/dashboard.css';
+import DmsOverview from '@/components/common/DmsOverview.vue';
 
 const archiveRequests = ref([]);
 const loading = ref(false);
@@ -10,6 +11,7 @@ const showConfirm = ref(false);
 const isAccepting = ref(false);
 const errorMessage = ref('');
 const showSuccess = ref(false);
+const overview = ref(null);
 
 const fetchArchiveRequests = async () => {
   loading.value = true;
@@ -45,7 +47,10 @@ const acceptArchive = async () => {
   isAccepting.value = false;
   showConfirm.value = false;
 
-  if (!error) showSuccess.value = true;
+  if (!error) {
+    showSuccess.value = true;
+    overview.value?.reload(); // the document moved to Archived
+  }
   await fetchArchiveRequests();
   if (error) {
     console.error('Error accepting archive request:', error);
@@ -59,6 +64,8 @@ onMounted(fetchArchiveRequests);
 <template>
   <v-card-text>
     <v-container>
+      <DmsOverview ref="overview" class="mb-6" />
+
       <v-card>
         <v-card-title><b>Archive Requests</b></v-card-title>
         <v-card-text>
