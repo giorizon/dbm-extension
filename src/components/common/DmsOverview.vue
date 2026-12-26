@@ -3,60 +3,86 @@ import { computed, onMounted, ref } from 'vue'
 import PieChart from '@/components/common/PieChart.vue'
 import StatCard from '@/components/common/StatCard.vue'
 import { supabase } from '@/utils/supabase'
-import { FAD_CATEGORIES, TECHNICAL_CATEGORIES, countByCategory, fetchProcessRows } from '@/utils/dmsStatus'
+import {
+  FAD_CATEGORIES,
+  TECHNICAL_CATEGORIES,
+  countByCategory,
+  fetchProcessRows,
+  rowsOfDocumentsAssignedTo
+} from '@/utils/dmsStatus'
 
-defineProps({
-  title: { type: String, default: 'DMS Overview' }
+const props = defineProps({
+  title: { type: String, default: 'DMS Overview' },
+  // Which processes to show: 'fad', 'technical' or both
+  sources: { type: Array, default: () => ['fad', 'technical'] },
+  // true = only documents that are or were assigned to the logged-in user
+  mine: { type: Boolean, default: false }
 })
+
+const SOURCES = {
+  fad: { name: 'FAD', table: 'scoreboard_fad_process', categories: FAD_CATEGORIES },
+  technical: { name: 'Technical', table: 'scoreboard_technical_process', categories: TECHNICAL_CATEGORIES }
+}
 
 const loading = ref(false)
 const errorMessage = ref('')
-const fadCounts = ref(null)
-const technicalCounts = ref(null)
+// [{ key, name, counts }], one per process shown
+const charts = ref([])
 const updatedAt = ref('')
 
 // Number of documents in one category of a chart, or in all of them when no label is given
 const count = (counts, label) =>
   counts.filter((c) => !label || c.label === label).reduce((sum, c) => sum + c.value, 0)
 
-// The cards above the charts: FAD and Technical added together
+// The cards above the charts: the processes shown, added together
 const stats = computed(() => {
-  if (!fadCounts.value || !technicalCounts.value) return []
-  const all = count(fadCounts.value) + count(technicalCounts.value)
+  if (!charts.value.length) return []
+  const all = charts.value.reduce((sum, chart) => sum + count(chart.counts), 0)
+  const single = charts.value.length === 1
   return [
     { label: 'Total documents', icon: 'mdi-file-document-multiple-outline', color: '#6366f1' },
     { label: 'Pending', category: 'Pending', icon: 'mdi-timer-sand', color: '#2a78d6' },
     { label: 'Released', category: 'Released', icon: 'mdi-check-circle-outline', color: '#1baf7a' },
     { label: 'Archived', category: 'Archived', icon: 'mdi-archive-outline', color: '#eda100' }
   ].map((card) => {
-    const fad = count(fadCounts.value, card.category)
-    const technical = count(technicalCounts.value, card.category)
-    const value = fad + technical
+    const parts = charts.value.map((chart) => ({ label: chart.name, value: count(chart.counts, card.category) }))
+    const value = parts.reduce((sum, part) => sum + part.value, 0)
     const percent = all ? Math.round((value / all) * 100) : 0
+    const what = props.mine ? 'your documents' : 'all documents'
     return {
       label: card.label,
       icon: card.icon,
       color: card.color,
       value,
-      caption: card.category ? `${percent}% of all documents` : 'FAD and Technical',
-      breakdown: [
-        { label: 'FAD', value: fad },
-        { label: 'Technical', value: technical }
-      ]
+      caption: card.category
+        ? `${percent}% of ${what}`
+        : `${charts.value.map((chart) => chart.name).join(' and ')}${props.mine ? ', assigned to you' : ''}`,
+      // With one process there is nothing to split
+      breakdown: single ? [] : parts
     }
   })
 })
+
+const currentUserId = async () => {
+  const { data, error } = await supabase.auth.getUser()
+  // Never fall back to everyone's documents when the user is unknown
+  if (error || !data?.user?.id) throw error || new Error('No logged-in user.')
+  return data.user.id
+}
 
 const loadCounts = async () => {
   loading.value = true
   errorMessage.value = ''
   try {
-    const [fadRows, technicalRows] = await Promise.all([
-      fetchProcessRows(supabase, 'scoreboard_fad_process'),
-      fetchProcessRows(supabase, 'scoreboard_technical_process')
-    ])
-    fadCounts.value = countByCategory(fadRows, FAD_CATEGORIES)
-    technicalCounts.value = countByCategory(technicalRows, TECHNICAL_CATEGORIES)
+    const userId = props.mine ? await currentUserId() : null
+    charts.value = await Promise.all(
+      props.sources.map(async (key) => {
+        const { name, table, categories } = SOURCES[key]
+        let rows = await fetchProcessRows(supabase, table)
+        if (userId) rows = rowsOfDocumentsAssignedTo(rows, userId)
+        return { key, name, counts: countByCategory(rows, categories) }
+      })
+    )
     updatedAt.value = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   } catch (error) {
     console.error('Error loading DMS status counts:', error)
@@ -111,11 +137,12 @@ defineExpose({ reload: loadCounts })
       </v-row>
 
       <v-row>
-        <v-col cols="12" lg="6">
-          <PieChart title="FAD DMS" subtitle="Documents by latest status" :items="fadCounts" />
-        </v-col>
-        <v-col cols="12" lg="6">
-          <PieChart title="Technical DMS" subtitle="Documents by latest status" :items="technicalCounts" />
+        <v-col v-for="chart in charts" :key="chart.key" cols="12" :lg="charts.length > 1 ? 6 : 12">
+          <PieChart
+            :title="`${chart.name} DMS`"
+            :subtitle="mine ? 'Documents assigned to you, by latest status' : 'Documents by latest status'"
+            :items="chart.counts"
+          />
         </v-col>
       </v-row>
     </template>

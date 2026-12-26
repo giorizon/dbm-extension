@@ -5,6 +5,7 @@ import {
     fetchPendingFadSecretary
  } from '@/utils/dashboardScript';
 import '@/assets/dashboard.css';
+import DmsOverview from '@/components/common/DmsOverview.vue';
 import ArchiveRequestButton from './ArchiveRequestButton.vue';
 
 const activeRow = ref('row1');
@@ -152,6 +153,8 @@ onMounted(async () => {
 </script>
 <template>
  <v-card-text>
+    <DmsOverview title="My DMS Overview" :sources="['fad', 'technical']" mine class="mb-6" />
+
     <v-row>
               <!-- Control Buttons -->
             <v-btn @click="activeRow = 'row1'" :color="activeRow === 'row1' ? 'primary' : 'default'" class="me-2">

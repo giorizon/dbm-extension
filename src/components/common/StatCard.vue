@@ -19,7 +19,7 @@ defineProps({
     </div>
     <div class="stat-value">{{ value.toLocaleString() }}</div>
     <div class="stat-caption">{{ caption }}</div>
-    <div class="stat-breakdown">
+    <div v-if="breakdown.length" class="stat-breakdown">
       <span v-for="part in breakdown" :key="part.label">
         {{ part.label }} <strong>{{ part.value.toLocaleString() }}</strong>
       </span>

@@ -25,6 +25,13 @@ const OTHER = { label: 'Other status', color: '#8a8a8a' };
 
 const normalize = (status) => String(status ?? '').trim().toLowerCase();
 
+// Every row of the documents that have ever been assigned to this person (now or before).
+// All rows of those documents are kept, so their latest status is still the document's latest.
+export const rowsOfDocumentsAssignedTo = (rows, userId) => {
+  const mine = new Set(rows.filter((r) => r.owner_id === userId).map((r) => r.scoreboard_id));
+  return rows.filter((r) => mine.has(r.scoreboard_id));
+};
+
 // scoreboard_id -> status of its latest row
 export const latestStatusByDocument = (rows) => {
   const latest = new Map();
@@ -60,7 +67,7 @@ export const fetchProcessRows = async (client, table) => {
   for (;;) {
     const { data, error } = await client
       .from(table)
-      .select('id, scoreboard_id, status')
+      .select('id, scoreboard_id, status, owner_id')
       .order('id', { ascending: true })
       .range(rows.length, rows.length + 999);
     if (error) throw error;

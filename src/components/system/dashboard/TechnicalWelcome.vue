@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase'
 //import supabase from './supabase';  // Ensure Supabase is properly configured
 import '@/assets/dashboard.css';
+import DmsOverview from '@/components/common/DmsOverview.vue';
 import ArchiveRequestButton from './ArchiveRequestButton.vue';
 
 
@@ -134,6 +135,8 @@ onMounted(async () => {
 </script>
 <template>
  <v-card-text>
+    <DmsOverview title="My DMS Overview" :sources="['technical']" mine class="mb-6" />
+
        <v-row>
         <v-col cols="12" md="">
             <v-container>

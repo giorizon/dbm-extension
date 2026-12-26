@@ -11,11 +11,13 @@ import {
  updateRemark
 } from '@/utils/dashboardScript';
 import '@/assets/dashboard.css';
+import DmsOverview from '@/components/common/DmsOverview.vue';
 const headers = approvalHeaders
 const items = ref([])
 //const loading = ref(false)
 const successDialog = ref(false);
 const userUUID = ref(null);
+const overview = ref(null);
 const InternalReportData = ref([]);
 const ExternalReportData = ref([]);
 const CitizenCharterData = ref([]);
@@ -292,6 +294,7 @@ const handleSelectRow = async (rowData) => {
    await fetchApprovalList()
     
     successDialog.value = true
+    overview.value?.reload() // approvals can change the counts
   }
 
   dialogFAD.value = false
@@ -328,6 +331,7 @@ const handleBatchApprove = async () => {
     await fetchApprovalList() // Refresh datatable
     dialogFAD.value = false // Close main dialog
       successDialog.value = true;
+      overview.value?.reload() // approvals can change the counts
   } else {
     alert('Some items failed to process. Please check the logs.')
   }
@@ -346,6 +350,8 @@ onMounted(async () => {
 </script>
 <template>
  <v-card-text>
+    <DmsOverview ref="overview" title="My DMS Overview" :sources="['fad']" mine class="mb-6" />
+
        <v-row>
         <v-col>
           
