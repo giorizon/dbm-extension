@@ -9,6 +9,9 @@ import { useScoreboardLogic } from './scoreboardLogic.js'
 import supabase from './supabase'; 
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useBusy, moveStep } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 const router = useRouter();
 
 const validationError = ref("")
@@ -185,7 +188,7 @@ onMounted(async () => {
   selectedTimeForwarded.value = format(new Date(), 'HH:mm');
 });
 
-const handleFormSubmit = async () => { 
+const handleFormSubmit = once(async () => { 
 
  // const scoreboardId = formData.scoreboardId.value;
   console.log("Date selected: ", selDateForwarded.value);
@@ -214,62 +217,39 @@ const handleFormSubmit = async () => {
     status: "Accepted"
   };
   try {
-    const { data, error: updateError } = await supabase
-        .from('scoreboard_technical_process')
-        .update(updateData)
-        .eq('id', formData.processId)
-        .select();
-   
-    if (updateError) throw updateError;
-
-    if (!data || data.length === 0) {
-      throw new Error("Update failed: No matching process ID found.");
-    }
-
-    console.log("Downtime ", downtimeValue.value);
-    console.log("Remark:", remark.value);
-
-    console.log("Scoreboard ID Final:", scoreboardId);
-
-    if (downtimeFlag.value === 1) {
-      const { error: insertError, data: insertedData } = await supabase
-      .from('technical_downtime')
-      .insert([{
-        downtime: downtimeValue.value,
-        process_id: formData.processId,
-        remark: remark.value
-      }])
-       .select();
-        console.log("Insert response:", insertedData, insertError);
-        if (insertError) throw insertError;
-
-        const newInsertedId = insertedData[0]?.id;
-        console.log("New technical_individual_downtime ID:", newInsertedId);
-
-        isSuccess.value = true;
-    }
-    const { error: insertError, data: insertedData } = await supabase
-      .from('scoreboard_technical_process')
-      .insert([{
-        scoreboard_id: formData.scoreboardId,
-        status: 'Pending',
-        from_id: userUUID.value,
-        level: 'Secretary',
-        date_received: combinedDateTime,
-        date_forwarded: null
-      }])
-        .select();
-        console.log("Insert response:", insertedData, insertError);
-        if (insertError) {
-          console.error("Insert error:", insertError);
-          throw insertError;
-        }
-        
-        isSuccess.value = true;
+    await moveStep(supabase, {
+      table: 'scoreboard_technical_process',
+      match: { id: formData.processId },
+      changes: updateData,
+      next: () =>
+        supabase.from('scoreboard_technical_process').insert([
+          {
+            scoreboard_id: formData.scoreboardId,
+            status: 'Pending',
+            from_id: userUUID.value,
+            level: 'Secretary',
+            date_received: combinedDateTime,
+            date_forwarded: null
+          }
+        ]),
+      extras: [
+        {
+          label: 'downtime',
+          run: () =>
+            downtimeFlag.value === 1
+              ? supabase
+                  .from('technical_downtime')
+                  .insert([{ downtime: downtimeValue.value, process_id: formData.processId, remark: remark.value }])
+              : null
+        },
+      ]
+    })
+    isSuccess.value = true
   } catch (err) {
     formErrorMessage.value = err.message || "Failed to submit the form."; 
+    validationError.value = formErrorMessage.value
   }
-};
+});
 const routePage = async () => {
     router.push('/dashboard');
 }
@@ -391,7 +371,7 @@ const routePage = async () => {
           </v-alert>
           <v-btn 
             text="Forward to Secretary" 
-            type="submit" 
+            type="submit" :loading="busy" :disabled="busy" 
             color="green-darken-4"
           >
           </v-btn>

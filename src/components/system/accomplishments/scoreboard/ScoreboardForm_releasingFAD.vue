@@ -9,6 +9,9 @@ import { useScoreboardLogic } from './scoreboardLogic.js'
 import supabase from './supabase'; 
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useBusy, moveStep } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 const router = useRouter(); 
 const validationError = ref("")
 const isSuccess = ref(false)
@@ -109,7 +112,7 @@ onMounted(async () => {
 const successMessage = ref("Successfull Released DMS");
 
 
-const handleFormSubmit = async () => {
+const handleFormSubmit = once(async () => {
   console.log("--- Starting handleFormSubmit ---");
   console.log("selDateForwarded.value:", selDateForwarded.value);
   console.log("selectedTimeForwarded.value:", selectedTimeForwarded.value);
@@ -147,68 +150,50 @@ const handleFormSubmit = async () => {
   };
 
   try {
-    console.log("Attempting to update scoreboard_technical_process with scoreboard ID",formData.scoreboardId );
-    const { data: updatedProcessData, error: updateError } = await supabase
-      .from('releasing_fad')
-      .update(updateData)
-      .eq('scoreboard_id', formData.scoreboardId)
-      .select()
-       .throwOnError();
-    if (updateError) {
-      console.error("Supabase Update Error:", updateError.message);
-      throw updateError;
-    }
-    if (!updatedProcessData || updatedProcessData.length === 0) {
-      console.error("Update failed: No matching ID found for update.");
-      throw new Error("Update failed: No matching process ID found.");
-    }
-    console.log("scoreboard_technical_process updated successfully:", updatedProcessData);
-    
-    const { error: insertError2, data: insertedData2 } = await supabase
-      .from('scoreboard_fad_process')
-      .insert([{
-        scoreboard_id: formData.scoreboardId,
-        status: 'Released',
-        date_forwarded: combinedDateTime,
-        date_received: formData.unformatted_date,
-        owner_id: userUUID.value,
-      }])
-       .select()
-    .throwOnError();
-        console.log("Insert response:", insertedData2, insertError2);
-        if (insertError2) {
-          console.error("Insert error:", insertError2);
-          throw insertError2;
+    let processId
+    await moveStep(supabase, {
+      table: 'releasing_fad',
+      match: { scoreboard_id: formData.scoreboardId },
+      changes: updateData,
+      next: async () => {
+        const result = await supabase
+          .from('scoreboard_fad_process')
+          .insert([
+            {
+              scoreboard_id: formData.scoreboardId,
+              status: 'Released',
+              date_forwarded: combinedDateTime,
+              date_received: formData.unformatted_date,
+              owner_id: userUUID.value,
+            }
+          ])
+          .select()
+        processId = result.data?.[0]?.id
+        return result
+      },
+      extras: [
+        {
+          label: 'downtime',
+          run: () =>
+            downtimeFlag.value === 1
+              ? supabase.from('fad_downtime').insert([
+                  { downtime_id: typeDowntime.value, downtime: downtimeValue.value, process_id: processId, remark: remark.value }
+                ])
+              : null
         }
-    const ProcessId = insertedData2?.[0]?.id;
-    
-
-
-    // --- Downtime Section ---
-    if (downtimeFlag.value === 1) {
-    const { error: insertError, data: insertedData } = await supabase
-      .from('fad_downtime')
-      .insert([{
-        downtime_id: typeDowntime.value,
-        downtime: downtimeValue.value,
-        process_id: ProcessId,
-        remark: remark.value
-      }]);
-    console.log("Insert response:", insertedData, insertError);
-    if (insertError) throw insertError;
-    isSuccess.value = true;
-  console.log("✅ Passed downtime insert successfully"); 
-  }
+      ]
+    })
     successMessage.value = "✅ DMS Released Successfully";
     isSuccess.value = true;
   } catch (err) {
     console.error("--- Caught an error in handleFormSubmit ---");
     console.error("Error details:", err);
     formErrorMessage.value = err.message || "Failed to submit the form due to an unknown error.";
+    validationError.value = formErrorMessage.value
     isSuccess.value = false; 
   }
 
-};
+});
 
   const routePage = async () => {
       router.push('/dashboard');
@@ -355,7 +340,7 @@ const handleFormSubmit = async () => {
           </v-alert>
           <v-btn 
             text="Release DMS" 
-            type="submit" 
+            type="submit" :loading="busy" :disabled="busy" 
             color="green-darken-4"
           >
           </v-btn>

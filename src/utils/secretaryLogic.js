@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { useRouter } from 'vue-router'
 import supabase from '@/components/system/accomplishments/scoreboard/supabase'
 import { useScoreboardLogic } from '@/components/system/accomplishments/scoreboard/scoreboardLogic.js'
+import { useBusy, moveStep } from '@/utils/processGuard'
 
 // type_of_transaction saved in releasing_fad, keyed by the pending row's report_source.
 // These are the same ids the FAD forms pass to insertReleasingFad
@@ -42,6 +43,7 @@ export function useForwardToReleasingLogic(props) {
   const userDivisionId = ref(null)
   const DivisionChiefId = ref(null)
   const releasing_id = ref(null)
+  const { busy, once } = useBusy()
 
   // Level
   const levels = ['Assistant Regional Director', 'Regional Director']
@@ -213,38 +215,6 @@ export function useForwardToReleasingLogic(props) {
   // ─────────────────────────────────────────────
   // Submit: "Submit to Releasing"
   // ─────────────────────────────────────────────
-  const markProcessAccepted = async (combinedDateTime) => {
-    const { data, error } = await supabase
-      .from('scoreboard_technical_process')
-      .update({
-        date_forwarded: combinedDateTime,
-        level: selectedLevel.value,
-        status: 'Accepted',
-      })
-      .eq('id', formData.processId)
-      .select()
-
-    if (error) throw error
-    if (!data || data.length === 0) {
-      throw new Error('Update failed: No matching process ID found.')
-    }
-  }
- const markProcessAcceptedFAD = async (combinedDateTime) => {
-    const { data, error } = await supabase
-      .from('scoreboard_fad_process')
-      .update({
-        date_forwarded: combinedDateTime,
-        level: selectedLevel.value,
-        status: 'Accepted',
-      })
-      .eq('id', formData.processId)
-      .select()
-
-    if (error) throw error
-    if (!data || data.length === 0) {
-      throw new Error('Update failed: No matching process ID found.')
-    }
-  }
   const insertDowntime = async () => {
     console.log('Downtime ', downtimeValue.value)
     console.log('Remark:', remark.value)
@@ -264,7 +234,6 @@ export function useForwardToReleasingLogic(props) {
     if (error) throw error
 
     console.log('New technical_individual_downtime ID:', data[0]?.id)
-    isSuccess.value = true
   }
 
   const createReleasingEntry = async (combinedDateTime) => {
@@ -290,7 +259,7 @@ export function useForwardToReleasingLogic(props) {
     }
   }
 
-  const handleFormSubmit = async () => {
+  const handleFormSubmit = once(async () => {
     if (!selectedLevel.value) {
       validationError.value = '❌ A process level must be selected'
       return
@@ -305,22 +274,25 @@ export function useForwardToReleasingLogic(props) {
     console.log('Scoreboard ID is ', scoreboardId)
 
     try {
-      await markProcessAccepted(combinedDateTime)
-
-      if (downtimeFlag.value === 1) {
-        await insertDowntime()
-      }
-
-      await createReleasingEntry(combinedDateTime)
+      await moveStep(supabase, {
+        table: 'scoreboard_technical_process',
+        match: { id: formData.processId },
+        changes: { date_forwarded: combinedDateTime, level: selectedLevel.value, status: 'Accepted' },
+        // Creates the Releasing step
+        next: () =>
+          createReleasingEntry(combinedDateTime).then(() => null),
+        extras: [{ label: 'downtime', run: () => (downtimeFlag.value === 1 ? insertDowntime() : null) }],
+      })
       isSuccess.value = true
     } catch (err) {
       formErrorMessage.value = err.message || 'Failed to submit the form.'
+      validationError.value = formErrorMessage.value
       // The page's error dialog watches formAction, so show the error there too.
       formAction.value.formErrorMessage = formErrorMessage.value
     }
-  }
+  })
 
-  const handleFormSubmitFAD = async () => {
+  const handleFormSubmitFAD = once(async () => {
     if (!selectedLevel.value) {
       validationError.value = '❌ A process level must be selected'
       return
@@ -342,26 +314,28 @@ export function useForwardToReleasingLogic(props) {
     console.log('Scoreboard ID is ', scoreboardId)
 
     try {
-      await markProcessAcceptedFAD(combinedDateTime)
-
-      if (downtimeFlag.value === 1) {
-        await insertDowntime()
-      }
-
-      // Adds the Pending row to releasing_fad, which the Releasing FAD page reads.
-      await insertReleasingFad({
-        scoreboardId: formData.scoreboardId,
-        dateForwarded: combinedDateTime,
-        userUUID,
-        typeId,
+      await moveStep(supabase, {
+        table: 'scoreboard_fad_process',
+        match: { id: formData.processId },
+        changes: { date_forwarded: combinedDateTime, level: selectedLevel.value, status: 'Accepted' },
+        // Adds the Pending row to releasing_fad, which the Releasing FAD page reads
+        next: () =>
+          insertReleasingFad({
+            scoreboardId: formData.scoreboardId,
+            dateForwarded: combinedDateTime,
+            userUUID,
+            typeId,
+          }).then(() => null),
+        extras: [{ label: 'downtime', run: () => (downtimeFlag.value === 1 ? insertDowntime() : null) }],
       })
       isSuccess.value = true
     } catch (err) {
       formErrorMessage.value = err.message || 'Failed to submit the form.'
+      validationError.value = formErrorMessage.value
       // The page's error dialog watches formAction, so show the error there too.
       formAction.value.formErrorMessage = formErrorMessage.value
     }
-  }
+  })
   // ─────────────────────────────────────────────
   // "ARD not available" confirmation
   // ─────────────────────────────────────────────
@@ -413,6 +387,7 @@ export function useForwardToReleasingLogic(props) {
     prescribedPeriodValues,
 
     // state
+    busy,
     validationError,
     isSuccess,
     levels,

@@ -9,6 +9,9 @@ import { useScoreboardLogic } from './scoreboardLogic.js'
 import supabase from './supabase'; 
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useBusy, moveStep } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 
 const router = useRouter();
 
@@ -171,7 +174,7 @@ onMounted(async () => {
   selectedTimeForwarded.value = format(new Date(), 'HH:mm');
 });
 
-const handleFormSubmit = async () => {
+const handleFormSubmit = once(async () => {
   console.log("Date selected: ", selDateForwarded.value);
   const dateForFormatting = selDateForwarded.value
       ? format(new Date(selDateForwarded.value), "yyyy-MM-dd") 
@@ -207,93 +210,52 @@ console.log("📅 Selected Date:", dateForFormatting);
   };
 
   try {
-    console.log("🔄 Attempting to update scoreboard_technical_process with:", updateData, "for ID:", scoreboardId);
-
-    const { error: updateError } = await supabase
-      .from('scoreboard_technical_process')
-      .update(updateData)
-      .eq('id', formData.processId.value);
-
-    if (updateError) {
-      console.error("❌ Update failed:", updateError);
-      throw updateError;
-    }
-
-    console.log("✅ Update successful.");
-
-    // Additional debug info
-    console.log("🕒 Downtime value:", downtimeValue.value);
-    console.log("🗒️ Remark:", remark.value);
-    console.log("🎯 Scoreboard ID Final:", scoreboardId);
-
-    if (downtimeFlag.value === 1) {
-      const downtimeInsertPayload = {
-        downtime: downtimeValue.value,
-        process_id: formData.processId.value,
-        remark: remark.value
-  };
-
-      console.log("➕ Attempting to insert into technical_downtime with:", downtimeInsertPayload);
-
-      const { error: insertError, data: insertedData } = await supabase
-        .from('technical_downtime')
-        .insert([downtimeInsertPayload]);
-
-      if (insertError) {
-        console.error("❌ Insert into technical_downtime failed:", insertError);
-        throw insertError;
-      }
-
-      console.log("✅ Insert into technical_downtime successful:", insertedData);
-    }
-
-    const processInsertPayload = {
-      scoreboard_id: scoreboardId,
-      status: 'Pending',
-      owner_id: selectedAssignee.value,
-      from_id: userUUID.value,
-      level: selectedAssigneeRole.value,
-      date_received: combinedDateTime,
-      date_forwarded: null
-    };
-
-    console.log("➕ Attempting to insert into scoreboard_technical_process with:", processInsertPayload);
-
-    const { error: insertProcessError, data: insertedProcessData } = await supabase
-      .from('scoreboard_technical_process')
-      .insert([processInsertPayload]);
-
-    if (insertProcessError) {
-      console.error("❌ Insert into scoreboard_technical_process failed:", insertProcessError);
-      throw insertProcessError;
-    }
-    console.log("✅ Insert into scoreboard_technical_process successful:", insertedProcessData);
-
-    //adding to for type of transaction and nature of transaction
-    console.log("Nature of transaction id", formData.value.particulars.nature);
-    console.log("Type of transaction id", formData.value.particulars.type);
-    
-    const naturetypeInsertPayload = {
-      not_id: formData.value.particulars.nature,
-      tot_id: formData.value.particulars.type,
-      scoreboard_id: scoreboardId
-    };  
-    const { error: errorTotNature, data: insertedTotNature} = await supabase
-      .from('scoreboard_type_nature')
-      .insert([naturetypeInsertPayload]);
-    if (errorTotNature) {
-      console.error("❌ Insert into scoreboard_type_nature failed:", errorTotNature);
-      throw errorTotNature;
-    }
-    isSuccess.value = true;
-    console.log("✅ Insert into scoreboard_type_nature successful:", insertedTotNature);
-   
-
+    await moveStep(supabase, {
+      table: 'scoreboard_technical_process',
+      match: { id: formData.processId.value },
+      changes: updateData,
+      next: () =>
+        supabase.from('scoreboard_technical_process').insert([
+          {
+            scoreboard_id: scoreboardId,
+            status: 'Pending',
+            owner_id: selectedAssignee.value,
+            from_id: userUUID.value,
+            level: selectedAssigneeRole.value,
+            date_received: combinedDateTime,
+            date_forwarded: null
+          }
+        ]),
+      extras: [
+        {
+          label: 'downtime',
+          run: () =>
+            downtimeFlag.value === 1
+              ? supabase
+                  .from('technical_downtime')
+                  .insert([{ downtime: downtimeValue.value, process_id: formData.processId.value, remark: remark.value }])
+              : null
+        },
+        {
+          label: 'type and nature of transaction',
+          run: () =>
+            supabase.from('scoreboard_type_nature').insert([
+              {
+                not_id: formData.value.particulars.nature,
+                tot_id: formData.value.particulars.type,
+                scoreboard_id: scoreboardId
+              }
+            ])
+        },
+      ]
+    })
+    isSuccess.value = true
   } catch (err) {
     console.error("🔥 Form submission error:", err);
     formErrorMessage.value = err.message || "Failed to submit the form.";
+    validationError.value = formErrorMessage.value
   }
-};
+});
 const routePage = async () => {
     router.push('/dashboard');
 }
@@ -463,7 +425,7 @@ const routePage = async () => {
           </v-alert>
           <v-btn 
             text="Submit Form" 
-            type="submit" 
+            type="submit" :loading="busy" :disabled="busy" 
             color="green-darken-4"
           >
           </v-btn>

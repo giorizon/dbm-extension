@@ -141,6 +141,9 @@ const fetchreleasedFAD = async () => {
 
 console.log(scoreboardData.value);
 import { useRouter } from 'vue-router';
+import { useBusy, moveStep } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 
 const router = useRouter();
 
@@ -197,204 +200,177 @@ const openIndividualModal = (row) => {
   selectedRow.value = row;
   showIndividualModal.value = true;
 };
-const confirmSenior = async () => {
+const confirmSenior = once(async () => {
   const valuesToUpdate = {
     date_forwarded: seniorDate.value,
     status: "Returned"
   };
 console.log("🧪 ID being updated:", returnProcess_Id.value);
   try {
-   
-    const { data, error: updateError } = await supabase
-      .from('scoreboard_technical_process')
-      .update(valuesToUpdate)
-      .eq('id', returnProcess_Id.value)
-      .throwOnError();
+    await moveStep(supabase, {
+      table: 'scoreboard_technical_process',
+      match: { id: returnProcess_Id.value },
+      changes: valuesToUpdate,
+      next: async () => {
+        console.log("📥 Retrieving user from technical_division_user_role...");
+        console.log("➡️ Division ID:", returnDivision_id.value);
+        console.log("➡️ Level:", returnLevel.value);
 
-    console.log("🔁 Updated rows:", data);
+        const { data: userRoleData, error: userRoleError } = await supabase
+          .from('technical_division_user_roles')
+          .select('user_id')
+          .eq('division_id', returnDivision_id.value)
+          .eq('user_role', "Senior BMS")
+          .maybeSingle(); // Use .maybeSingle() if there might not be a result
 
-    if (updateError) {
-      console.error("❌ Update error:", updateError);
-      throw updateError;
-    }
-    console.log("📥 Retrieving user from technical_division_user_role...");
-    console.log("➡️ Division ID:", returnDivision_id.value);
-    console.log("➡️ Level:", returnLevel.value);
+        if (userRoleError) {
+          console.error("❌ Error retrieving user_id:", userRoleError);
+          throw userRoleError;
+        }
+        if (userRoleData?.user_id) {
+          returnToUser_id.value = userRoleData.user_id;
+          console.log("✅ Stored user_id:", returnToUser_id.value);
+        } else {
+          console.warn("⚠️ No matching user_id found.");
+        }
 
-    const { data: userRoleData, error: userRoleError } = await supabase
-      .from('technical_division_user_roles')
-      .select('user_id')
-      .eq('division_id', returnDivision_id.value)
-      .eq('user_role', "Senior BMS")
-      .maybeSingle(); // Use .maybeSingle() if there might not be a result
-
-    if (userRoleError) {
-      console.error("❌ Error retrieving user_id:", userRoleError);
-      throw userRoleError;
-    }
-    if (userRoleData?.user_id) {
-      returnToUser_id.value = userRoleData.user_id;
-      console.log("✅ Stored user_id:", returnToUser_id.value);
-    } else {
-      console.warn("⚠️ No matching user_id found.");
-    }
-    const { error: insertError, data: insertedData } = await supabase
-      .from('scoreboard_technical_process')
-      .insert([{
-        scoreboard_id: returnScoreboard_Id.value,
-        status: 'Pending-Returned',
-        owner_id: returnToUser_id.value,
-        from_id: userUUID.value,
-        level: "Senior BMS",
-        date_received: seniorDate.value,
-        date_forwarded: null
-      }]);
-
-      console.log("Insert response:", insertedData, insertError);
-      if (insertError) {
-        console.error("Insert error:", insertError);
-          throw insertError;
+        return supabase.from('scoreboard_technical_process').insert([
+          {
+            scoreboard_id: returnScoreboard_Id.value,
+            status: 'Pending-Returned',
+            owner_id: returnToUser_id.value,
+            from_id: userUUID.value,
+            level: "Senior BMS",
+            date_received: seniorDate.value,
+            date_forwarded: null
+          }
+        ])
       }
-        
+    })
+
+    showSeniorModal.value = false
     alert("Successfully Updated");
-     window.location.reload();
+    window.location.reload();
   } catch (err) {
     console.error("❌ Caught error:", err);
     formErrorMessage.value = err.message || "Failed to submit the form.";
+    alert(formErrorMessage.value);
   }
-};
+});
 
-const confirmSupervisor = async () => {
+const confirmSupervisor = once(async () => {
   const valuesToUpdate = {
     date_forwarded: supervisorDate.value,
     status: "Returned"
   };
 console.log("🧪 ID being updated:", returnProcess_Id.value);
   try {
-   
-    const { data, error: updateError } = await supabase
-      .from('scoreboard_technical_process')
-      .update(valuesToUpdate)
-      .eq('id', returnProcess_Id.value)
-      .throwOnError();
+    await moveStep(supabase, {
+      table: 'scoreboard_technical_process',
+      match: { id: returnProcess_Id.value },
+      changes: valuesToUpdate,
+      next: async () => {
+        console.log("📥 Retrieving user from technical_division_user_role...");
+        console.log("➡️ Division ID:", returnDivision_id.value);
+        console.log("➡️ Level:", returnLevel.value);
 
-    console.log("🔁 Updated rows:", data);
+        const { data: userRoleData, error: userRoleError } = await supabase
+          .from('technical_division_user_roles')
+          .select('user_id')
+          .eq('division_id', returnDivision_id.value)
+          .eq('user_role', "Supervising BMS")
+          .maybeSingle(); 
+        if (userRoleError) {
+          console.error("❌ Error retrieving user_id:", userRoleError);
+          throw userRoleError;
+        }
+        if (userRoleData?.user_id) {
+          returnToUser_id.value = userRoleData.user_id;
+          console.log("✅ Stored user_id:", returnToUser_id.value);
+        } else {
+          console.warn("⚠️ No matching user_id found.");
+        }
 
-    if (updateError) {
-      console.error("❌ Update error:", updateError);
-      throw updateError;
-    }
-    console.log("📥 Retrieving user from technical_division_user_role...");
-    console.log("➡️ Division ID:", returnDivision_id.value);
-    console.log("➡️ Level:", returnLevel.value);
-
-    const { data: userRoleData, error: userRoleError } = await supabase
-      .from('technical_division_user_roles')
-      .select('user_id')
-      .eq('division_id', returnDivision_id.value)
-      .eq('user_role', "Supervising BMS")
-      .maybeSingle(); 
-    if (userRoleError) {
-      console.error("❌ Error retrieving user_id:", userRoleError);
-      throw userRoleError;
-    }
-    if (userRoleData?.user_id) {
-      returnToUser_id.value = userRoleData.user_id;
-      console.log("✅ Stored user_id:", returnToUser_id.value);
-    } else {
-      console.warn("⚠️ No matching user_id found.");
-    }
-    const { error: insertError, data: insertedData } = await supabase
-      .from('scoreboard_technical_process')
-      .insert([{
-        scoreboard_id: returnScoreboard_Id.value,
-        status: 'Pending-Returned',
-        owner_id: returnToUser_id.value,
-        from_id: userUUID.value,
-        level: "Supervising BMS",
-        date_received: supervisorDate.value,
-        date_forwarded: null
-      }]);
-
-      console.log("Insert response:", insertedData, insertError);
-      if (insertError) {
-        console.error("Insert error:", insertError);
-          throw insertError;
+        return supabase.from('scoreboard_technical_process').insert([
+          {
+            scoreboard_id: returnScoreboard_Id.value,
+            status: 'Pending-Returned',
+            owner_id: returnToUser_id.value,
+            from_id: userUUID.value,
+            level: "Supervising BMS",
+            date_received: supervisorDate.value,
+            date_forwarded: null
+          }
+        ])
       }
-        
+    })
+
+    showSupervisorModal.value = false
     alert("Successfully Updated");
     window.location.reload();
   } catch (err) {
     console.error("❌ Caught error:", err);
     formErrorMessage.value = err.message || "Failed to submit the form.";
+    alert(formErrorMessage.value);
   }
-};
-const confirmIndividual = async () => {
+});
+const confirmIndividual = once(async () => {
   const valuesToUpdate = {
     date_forwarded: individualDate.value,
     status: "Returned"
   };
 console.log("🧪 ID being updated:", returnProcess_Id.value);
   try {
-   
-    const { data, error: updateError } = await supabase
-      .from('scoreboard_technical_process')
-      .update(valuesToUpdate)
-      .eq('id', returnProcess_Id.value)
-      .throwOnError();
+    await moveStep(supabase, {
+      table: 'scoreboard_technical_process',
+      match: { id: returnProcess_Id.value },
+      changes: valuesToUpdate,
+      next: async () => {
+        console.log("📥 Retrieving user from technical_division_user_role...");
+        console.log("➡️ Scoreboard Id", returnScoreboard_Id.value);
+        console.log("➡️ Level:", returnLevel.value);
 
-    console.log("🔁 Updated rows:", data);
+        const { data: userRoleData, error: userRoleError } = await supabase
+          .from('technical_individual_level')
+          .select('owner_id')
+          .eq('scoreboard_id', returnScoreboard_Id.value)
+            .maybeSingle(); 
+        if (userRoleError) {
+          console.error("❌ Error retrieving user_id:", userRoleError);
+          throw userRoleError;
+        }
+        console.log("Retrieved id ", userRoleData.owner_id)
+        returnToUser_id.value = userRoleData.owner_id;
+        if (userRoleData?.owner_id) {
+          returnToUser_id.value = userRoleData.owner_id;
+          console.log("✅ Stored user_id:", returnToUser_id.value);
+        } else {
+          console.warn("⚠️ No matching user_id found.");
+        }
 
-    if (updateError) {
-      console.error("❌ Update error:", updateError);
-      throw updateError;
-    }
-    console.log("📥 Retrieving user from technical_division_user_role...");
-    console.log("➡️ Scoreboard Id", returnScoreboard_Id.value);
-    console.log("➡️ Level:", returnLevel.value);
-
-    const { data: userRoleData, error: userRoleError } = await supabase
-      .from('technical_individual_level')
-      .select('owner_id')
-      .eq('scoreboard_id', returnScoreboard_Id.value)
-        .maybeSingle(); 
-    if (userRoleError) {
-      console.error("❌ Error retrieving user_id:", userRoleError);
-      throw userRoleError;
-    }
-    console.log("Retrieved id ", userRoleData.owner_id)
-    returnToUser_id.value = userRoleData.owner_id;
-    if (userRoleData?.owner_id) {
-      returnToUser_id.value = userRoleData.owner_id;
-      console.log("✅ Stored user_id:", returnToUser_id.value);
-    } else {
-      console.warn("⚠️ No matching user_id found.");
-    }
-    const { error: insertError, data: insertedData } = await supabase
-      .from('scoreboard_technical_process')
-      .insert([{
-        scoreboard_id: returnScoreboard_Id.value,
-        status: 'Pending-Returned',
-        owner_id: returnToUser_id.value,
-        from_id: userUUID.value,
-        level: "Individual",
-        date_received: individualDate.value,
-        date_forwarded: null
-      }]);
-
-      console.log("Insert response:", insertedData, insertError);
-      if (insertError) {
-        console.error("Insert error:", insertError);
-          throw insertError;
+        return supabase.from('scoreboard_technical_process').insert([
+          {
+            scoreboard_id: returnScoreboard_Id.value,
+            status: 'Pending-Returned',
+            owner_id: returnToUser_id.value,
+            from_id: userUUID.value,
+            level: "Individual",
+            date_received: individualDate.value,
+            date_forwarded: null
+          }
+        ])
       }
-        
+    })
+
+    showIndividualModal.value = false
     alert("Successfully Updated");
-    //window.location.reload();
+    window.location.reload();
   } catch (err) {
     console.error("❌ Caught error:", err);
     formErrorMessage.value = err.message || "Failed to submit the form.";
+    alert(formErrorMessage.value);
   }
-};
+});
 const handleAction = (action, row) => {
   switch (action) {
     
@@ -498,7 +474,7 @@ const activeRow = ref('row1') // default to row 1
                       <v-card-actions>
                         <v-spacer></v-spacer>
                         <v-btn text @click="showSeniorModal = false">Cancel</v-btn>
-                        <v-btn color="green" text @click="confirmSenior()">Confirm</v-btn>
+                        <v-btn color="green" text @click="confirmSenior()" :loading="busy" :disabled="busy">Confirm</v-btn>
                       </v-card-actions>
                     </v-card>
                   </v-dialog>
@@ -513,7 +489,7 @@ const activeRow = ref('row1') // default to row 1
                       <v-card-actions>
                         <v-spacer></v-spacer>
                         <v-btn text @click="showSupervisorModal = false">Cancel</v-btn>
-                        <v-btn color="teal" text @click="confirmSupervisor()">Confirm</v-btn>
+                        <v-btn color="teal" text @click="confirmSupervisor()" :loading="busy" :disabled="busy">Confirm</v-btn>
                       </v-card-actions>
                     </v-card>
                   </v-dialog>
@@ -527,7 +503,7 @@ const activeRow = ref('row1') // default to row 1
                       <v-card-actions>
                         <v-spacer></v-spacer>
                         <v-btn text @click="showIndividualModal = false">Cancel</v-btn>
-                        <v-btn color="teal" text @click="confirmIndividual(item)">Confirm</v-btn>
+                        <v-btn color="teal" text @click="confirmIndividual(item)" :loading="busy" :disabled="busy">Confirm</v-btn>
                       </v-card-actions>
                     </v-card>
                   </v-dialog>

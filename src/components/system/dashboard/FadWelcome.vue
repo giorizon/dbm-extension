@@ -7,8 +7,8 @@ import {
  fetchUserPosition,
  approvalHeaders,
  fetchApprovalList,
- insertRecord,
- updateRemark
+  insertFadProcess,
+  insertFadCategory
 } from '@/utils/dashboardScript';
 import '@/assets/dashboard.css';
 import DmsOverview from '@/components/common/DmsOverview.vue';
@@ -31,6 +31,9 @@ const selected = ref([]) // Holds selected row objects
 const isBatchProcessing = ref(false)
 //const tdId = ref(null);
 import { useRouter } from 'vue-router';
+import { useBusy, moveStep } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 
 const router = useRouter();
 // ✅ Fetch the logged-in user
@@ -270,72 +273,59 @@ const loadPosition = async () => {
     posName.value = positionData.position_name
   }
 }
-const handleSelectRow = async (rowData) => {
-  console.log('Full Row Data:', rowData)
-  
-  // 1. Insert record
-  const { data: insertData, error: insertError } = await insertRecord(rowData)
+// Marks the approval as done (only if it is still waiting), then creates the process rows
+const approve = (rowData) =>
+  moveStep(supabase, {
+    table: 'scoreboard_receiving_fad',
+    match: { id: rowData.id },
+    column: 'remark',
+    from: ['Approval_Needed', 'Approval_Needed_CAO', 'Approval_Needed_SAO'],
+    changes: { remark: 'Pending' },
+    next: () => insertFadProcess(rowData),
+    extras: [{ label: 'transaction category', run: () => insertFadCategory(rowData) }]
+  })
 
-  if (insertError) {
-    console.error('Failed to insert record:', insertError.message)
-    dialogFAD.value = false
-    return
-  }
-
-  // 2. Update remark (runs only if insert was successful)
-  const { data: updateData, error: updateError } = await updateRemark(rowData)
-
-  if (updateError) {
-    console.error('Failed to update record:', updateError.message)
-  } else {
-    console.log('Inserted and updated successfully')
-    
-    // Uncomment to refresh your list after success
-   await fetchApprovalList()
-    
+const handleSelectRow = once(async (rowData) => {
+  try {
+    await approve(rowData)
     successDialog.value = true
-    overview.value?.reload() // approvals can change the counts
+  } catch (err) {
+    console.error('Approval failed:', err)
+    alert(err.message)
   }
-
+  selected.value = []
+  await loadData() // so an approved item cannot be approved again
+  overview.value?.reload() // approvals can change the counts
   dialogFAD.value = false
-}
+})
 function reloadPage() {
   window.location.reload();
 }
-const handleBatchApprove = async () => {
+const handleBatchApprove = once(async () => {
   if (selected.value.length === 0) return
 
   isBatchProcessing.value = true
-  let hasError = false
-
-  // Process each selected record
+  const errors = []
   for (const rowData of selected.value) {
-    const insertData = await insertRecord(rowData)
-    
-    if (insertData) {
-      const updateData = await updateRemark(rowData)
-      if (!updateData.success) {
-        hasError = true
-        console.error(`Failed to update record ID: ${rowData.id}`)
-      }
-    } else {
-      hasError = true
-      console.error(`Failed to insert record ID: ${rowData.id}`)
+    try {
+      await approve(rowData)
+    } catch (err) {
+      console.error(`Failed to approve record ID: ${rowData.id}`, err)
+      errors.push(`${rowData.dms_reference_number}: ${err.message}`)
     }
   }
-
+  selected.value = []
+  await loadData()
+  overview.value?.reload()
   isBatchProcessing.value = false
 
-  if (!hasError) {
-    selected.value = [] // Clear selected items
-    await fetchApprovalList() // Refresh datatable
-    dialogFAD.value = false // Close main dialog
-      successDialog.value = true;
-      overview.value?.reload() // approvals can change the counts
+  if (errors.length) {
+    alert(`Some items failed to process:\n${errors.join('\n')}`)
   } else {
-    alert('Some items failed to process. Please check the logs.')
+    dialogFAD.value = false
+    successDialog.value = true
   }
-}
+})
 onMounted(async () => {
   await fetchLoggedInUser();
   await fetchInternalReport();
@@ -421,12 +411,13 @@ onMounted(async () => {
         prepend-icon="mdi-check-all"
         :loading="isBatchProcessing"
         @click="handleBatchApprove"
+        :disabled="busy"
       >
         Approve Selected ({{ selected.length }})
       </v-btn>
 
       <!-- Refresh Button -->
-      <v-btn icon="mdi-refresh" variant="text" @click="fetchApprovalList"></v-btn>
+      <v-btn icon="mdi-refresh" variant="text" @click="loadData"></v-btn>
     </v-card-title>
 
     <v-data-table
@@ -458,6 +449,7 @@ onMounted(async () => {
           color="blue-darken-4" 
           variant="outlined" 
           @click="handleSelectRow(item)"
+          :disabled="busy"
         >
           Approve
         </v-btn>

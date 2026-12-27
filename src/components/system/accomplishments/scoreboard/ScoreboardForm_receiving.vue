@@ -8,6 +8,9 @@ import ErrorDialog from './ErrorDialog.vue';
 import supabase from './supabase'; 
 import { format, parse } from 'date-fns';
 import { useRouter } from 'vue-router';
+import { useBusy, confirmNewReference } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 const router = useRouter();
 
 
@@ -121,7 +124,7 @@ const timeReceivedDialog = ref(false);
 const dateForwardedDialog = ref(false);
 const timeForwardedDialog = ref(false);
 
-const submitScoreboard = async () => {
+const submitScoreboard = once(async () => {
   if (!selectedDateReceived.value || !selectedTimeReceived.value) {
     alert('❌ Please select both date and time for received.');
     return;
@@ -145,6 +148,8 @@ const submitScoreboard = async () => {
   };
 
   try {
+    if (!(await confirmNewReference(supabase, 'scoreboard_receiving', formData.value.dmsReferenceNumber))) return;
+
     // ✅ Formatted local date-times (e.g. "2026-09-28 14:30:00")
     const finalReceivedDateTime = combineDateTime(selectedDateReceived.value, selectedTimeReceived.value);
     const finalForwardedDateTime = combineDateTime(selectedDateForwarded.value, selectedTimeForwarded.value);
@@ -196,6 +201,8 @@ const submitScoreboard = async () => {
       ]);
 
     if (technicalError) {
+      // Do not leave a received record without its first step
+      await supabase.from('scoreboard_receiving').delete().eq('id', newReceivingId);
       console.error('🚨 Supabase Insert Error (Individual):', technicalError.message);
       alert('❌ Failed to save data in scoreboard_individual! Error: ' + technicalError.message);
       return;
@@ -206,7 +213,7 @@ const submitScoreboard = async () => {
     console.error('Unexpected error:', err);
     alert('❌ Unexpected error occurred while saving to the database.');
   }
-};
+});
 const routePage = async () => {
     router.push('/add-scoreboard');
 }
@@ -371,7 +378,7 @@ const routePage = async () => {
             :loading="formAction.formProcess"
             :disabled="formAction.formProcess"
           /> -->
-          <v-btn color="primary" @click="submitScoreboard">Submit Scoreboard</v-btn>
+          <v-btn color="primary" @click="submitScoreboard" :loading="busy" :disabled="busy">Submit Scoreboard</v-btn>
         </v-row>
       </v-form>
       <SuccessDialog v-model="isSuccess" />

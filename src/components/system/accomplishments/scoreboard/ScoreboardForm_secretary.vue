@@ -22,6 +22,7 @@ const {
   isSuccess,
   levels,
   selectedLevel,
+  busy,
   selDateForwarded,
   dateForwardedDialog,
   formattedDateForwarded,
@@ -169,7 +170,7 @@ const {
           </v-alert>
           <v-btn
             text="Submit to Releasing"
-            type="submit"
+            type="submit" :loading="busy" :disabled="busy"
             color="green-darken-4"
           >
           </v-btn>

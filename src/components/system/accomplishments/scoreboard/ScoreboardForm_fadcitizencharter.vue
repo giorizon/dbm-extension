@@ -9,6 +9,9 @@ import SuccessDialog from './SuccessDialog.vue'
 import SuccessEndProcessDialog from './Dialog/SuccessEndProcess.vue'
 import ErrorDialog from './ErrorDialog.vue'
 import '@/assets/scoreboard.css'
+import { useBusy, moveStep } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 
 const router = useRouter()
 
@@ -149,7 +152,7 @@ const handleOwnerSelect = (selectedId) => {
 }
 
 // Form Submission & Document Lifecycle Actions
-const handleFormSubmit = async () => {
+const handleFormSubmit = once(async () => {
   const timestamp = getFormattedTimestamp()
   if (!timestamp) return
 
@@ -175,96 +178,92 @@ const handleFormSubmit = async () => {
       : formData.value.particulars.staffID;
 
 
-    // 1. Update the current active process stage
-    await supabase
-      .from('scoreboard_fad_process')
-      .update({ date_forwarded: timestamp, status: "Accepted" })
-      .eq('id', cleanProcessId)
-      .throwOnError()
-
-    // 2. Conditional Downtime log
-    if (downtimeChecker.value) {
-      await supabase
-        .from('fad_downtime')
-        .insert([{
-          downtime_id: cleanDowntimeId,
-          downtime: downtimeValue.value,
-          process_id: cleanProcessId,
-          remark: remark.value
-        }])
-        .throwOnError()
-    }
-
-    // 3. Chain/Route the process forward to the next stage
-    await supabase
-      .from('scoreboard_fad_process')
-      .insert([{
-        scoreboard_id: cleanScoreboardId ?? null,
-        status: 'Pending',
-        date_forwarded: null,
-        date_received: timestamp,
-        owner_id: cleanOwnerId ?? null,
-        sub_unit_id: cleanSubUnitId ?? null,
-        from_id: userUUID.value,
-        remark: formData.value.remark ?? null,
-        level: level.value ?? ''
-      }])
-      .throwOnError()
-
-        isSuccess.value = true
+    // Close the current step (only if still pending), then route to the next one
+    await moveStep(supabase, {
+      table: 'scoreboard_fad_process',
+      match: { id: cleanProcessId },
+      changes: { date_forwarded: timestamp, status: "Accepted" },
+      next: () =>
+        supabase.from('scoreboard_fad_process').insert([{
+          scoreboard_id: cleanScoreboardId ?? null,
+          status: 'Pending',
+          date_forwarded: null,
+          date_received: timestamp,
+          owner_id: cleanOwnerId ?? null,
+          sub_unit_id: cleanSubUnitId ?? null,
+          from_id: userUUID.value,
+          remark: formData.value.remark ?? null,
+          level: level.value ?? ''
+        }]),
+      extras: [{
+        label: 'downtime',
+        run: () =>
+          downtimeChecker.value
+            ? supabase.from('fad_downtime').insert([{
+                downtime_id: cleanDowntimeId,
+                downtime: downtimeValue.value,
+                process_id: cleanProcessId,
+                remark: remark.value
+              }])
+            : null
+      }]
+    })
+    isSuccess.value = true
   } catch (err) {
     console.error("❌ Form Submission Failed:", err)
     validationError.value = err.message || "Failed to submit the form."
   }
-}
+})
 
-const confirmEndProcess = async () => {
+const confirmEndProcess = once(async () => {
   const timestamp = getFormattedTimestamp()
   if (!timestamp) return
 
   try {
-    await supabase
-      .from('scoreboard_fad_process')
-      .update({ end_date: timestamp, status: "Process End" })
-      .eq('id', formData.value.processId) // ✅ Removed broken .value layout
-      .throwOnError()
+    await moveStep(supabase, {
+      table: 'scoreboard_fad_process',
+      match: { id: formData.value.processId },
+      changes: { end_date: timestamp, status: "Process End" }
+    })
 
     isSuccessEnd.value=true  
   } catch (err) {
     formErrorMessage.value = err.message || "Failed to end process."
+    validationError.value = formErrorMessage.value
+    showEndConfirmDialog.value = false
   }
-}
+})
 
-const handleRelease = async () => {
+const handleRelease = once(async () => {
   showReleaseDialog.value = false
   const timestamp = getFormattedTimestamp()
   if (!timestamp) return
 
   try {
-    await supabase
-      .from('scoreboard_fad_process')
-      .update({ date_forwarded: timestamp, status: "Pending in Releasing" })
-      .eq('id', formData.value.processId) // ✅ Fixed
-      .throwOnError()
-
-    if (downtimeChecker.value) {
-      await supabase
-        .from('fad_downtime')
-        .insert([{
-          downtime_id: typeDowntime.value,
-          downtime: downtimeValue.value,
-          process_id: formData.value.processId,
-          remark: remark.value || null
-        }])
-        .throwOnError()
-    }
-
-    await insertReleasingFad({ scoreboardId: formData.value.scoreboardId, dateForwarded: timestamp, userUUID, typeId: 1 })
+    await moveStep(supabase, {
+      table: 'scoreboard_fad_process',
+      match: { id: formData.value.processId },
+      changes: { date_forwarded: timestamp, status: "Pending in Releasing" },
+      next: () => insertReleasingFad({ scoreboardId: formData.value.scoreboardId, dateForwarded: timestamp, userUUID, typeId: 1 }).then(() => null),
+      extras: [{
+        label: 'downtime',
+        run: () =>
+          downtimeChecker.value
+            ? supabase.from('fad_downtime').insert([{
+                downtime_id: typeDowntime.value,
+                downtime: downtimeValue.value,
+                process_id: formData.value.processId,
+                remark: remark.value || null
+              }])
+            : null
+      }]
+    })
     isSuccess.value = true
   } catch (err) {
     formErrorMessage.value = err.message || "An unknown error occurred during release."
+    validationError.value = formErrorMessage.value
   }
-}
+})
 
 const handleEndProcess = () => {
   if (getFormattedTimestamp()) showEndConfirmDialog.value = true
@@ -455,7 +454,7 @@ onMounted(() => {
           </v-alert>
           <v-col>
             <v-btn 
-              type="submit" 
+              type="submit" :loading="busy" :disabled="busy" 
               color="green-darken-4"
             >
               Forward
@@ -464,7 +463,7 @@ onMounted(() => {
           <v-col>
           <v-btn 
             color="blue-darken-4"
-            @click="handleEndProcess"
+            @click="handleEndProcess" :loading="busy" :disabled="busy"
           >
             End Process
           </v-btn>
@@ -473,7 +472,7 @@ onMounted(() => {
         <v-col>
           <v-btn 
             color="red-darken-4"
-            @click="releaseWarning"
+            @click="releaseWarning" :loading="busy" :disabled="busy"
           >
             For Release
           </v-btn>
@@ -500,7 +499,7 @@ onMounted(() => {
           <v-card-actions>
             <v-spacer></v-spacer>
             <v-btn color="grey" @click="showEndConfirmDialog = false">Cancel</v-btn>
-            <v-btn color="blue-darken-4" @click="confirmEndProcess">Confirm</v-btn>
+            <v-btn color="blue-darken-4" @click="confirmEndProcess" :loading="busy" :disabled="busy">Confirm</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>
@@ -515,7 +514,7 @@ onMounted(() => {
           <v-card-actions>
             <v-spacer></v-spacer>
             <v-btn color="grey" @click="showReleaseDialog = false">Cancel</v-btn>
-            <v-btn color="blue-darken-4" @click="handleRelease">Confirm</v-btn>
+            <v-btn color="blue-darken-4" @click="handleRelease" :loading="busy" :disabled="busy">Confirm</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>

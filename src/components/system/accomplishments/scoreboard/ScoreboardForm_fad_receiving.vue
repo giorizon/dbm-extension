@@ -7,6 +7,9 @@ import ErrorDialog from './ErrorDialog.vue';
 import { useRouter } from 'vue-router';
 import supabase from './supabase'; 
 import { format } from 'date-fns';
+import { useBusy, confirmNewReference } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 
 const { handleDialogFormSubmit, handleFormSubmit, formData, formAction, isSuccess, refVForm } = useScoreboardForm();
 const { prescribedPeriodValues } = useScoreboardData(formData);
@@ -297,7 +300,7 @@ function reloadPage() {
   window.location.reload();
 }
 
-const submitScoreboard = async (val) => {
+const submitScoreboard = once(async (val) => {
    dmsRemark.value = val;
   try {
     // Format received datetime
@@ -316,6 +319,8 @@ const submitScoreboard = async (val) => {
         alert("User not yet loaded. Please wait and try again.");
     return;
     }   
+
+    if (!(await confirmNewReference(supabase, 'scoreboard_receiving_fad', formData.value.dmsReferenceNumber))) return;
 
     const { data: fadInsertData, error: fadError } = await supabase
       .from('scoreboard_receiving_fad')
@@ -480,7 +485,7 @@ const submitScoreboard = async (val) => {
     console.error('Unexpected Error in submitScoreboard:', e);
     alert('⚠️ An unexpected error occurred: ' + e.message);
   }
-};
+});
 const fadSubUnits = ref([]); 
 
 </script>
@@ -715,7 +720,7 @@ const fadSubUnits = ref([]);
             </v-btn>
             </v-col>
             <v-col cols="6">
-              <v-btn class="mb-6" color="red-darken-4" block @click="submitScoreboard('Pending')">
+              <v-btn class="mb-6" color="red-darken-4" block @click="submitScoreboard('Pending')" :loading="busy" :disabled="busy">
                 Forward DMS
               </v-btn>  
             </v-col>
@@ -736,17 +741,17 @@ const fadSubUnits = ref([]);
           <v-container class="d-flex justify-center ">
           <v-row justify="center" dense style="max-width: 500px;">
             <v-col cols="4">
-              <v-btn color="blue-darken-1" block @click="submitScoreboard('Approval_Needed_CAO')">
+              <v-btn color="blue-darken-1" block @click="submitScoreboard('Approval_Needed_CAO')" :loading="busy" :disabled="busy">
                 CAO
               </v-btn>
             </v-col>
             <v-col cols="4">
-              <v-btn class="mb-6" color="blue-darken-2" block @click="submitScoreboard('Approval_Needed_SAO')">
+              <v-btn class="mb-6" color="blue-darken-2" block @click="submitScoreboard('Approval_Needed_SAO')" :loading="busy" :disabled="busy">
                 SAO
               </v-btn>  
             </v-col>
             <v-col cols="4">
-              <v-btn class="mb-6" color="blue-darken-3" block @click="submitScoreboard('Approval_Needed')">
+              <v-btn class="mb-6" color="blue-darken-3" block @click="submitScoreboard('Approval_Needed')" :loading="busy" :disabled="busy">
                 CAO or SAO
               </v-btn>  
             </v-col>

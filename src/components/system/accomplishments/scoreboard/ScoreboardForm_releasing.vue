@@ -9,6 +9,9 @@ import { useScoreboardLogic } from './scoreboardLogic.js'
 import supabase from './supabase'; 
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useBusy, moveStep } from '@/utils/processGuard'
+
+const { busy, once } = useBusy()
 const router = useRouter();
 
 const validationError = ref("")
@@ -122,7 +125,7 @@ const removeDocument = (index) => {
 };
 
 
-const handleFormSubmit = async () => {
+const handleFormSubmit = once(async () => {
   console.log("--- Starting handleFormSubmit ---");
   console.log("selDateForwarded.value:", selDateForwarded.value);
   console.log("selectedTimeForwarded.value:", selectedTimeForwarded.value);
@@ -160,98 +163,41 @@ const handleFormSubmit = async () => {
   };
 
   try {
-    console.log("Attempting to update scoreboard_technical_process...");
-    const { data: updatedProcessData, error: updateError } = await supabase
-      .from('scoreboard_technical_process')
-      .update(updateData)
-      .eq('id', formData.processId)
-      .select(); // Add .select() to get the updated data back, useful for debugging
-
-    if (updateError) {
-      console.error("Supabase Update Error:", updateError.message);
-      throw updateError;
-    }
-    if (!updatedProcessData || updatedProcessData.length === 0) {
-      console.error("Update failed: No matching process ID found for update.");
-      throw new Error("Update failed: No matching process ID found.");
-    }
-    console.log("scoreboard_technical_process updated successfully:", updatedProcessData);
+    await moveStep(supabase, {
+      table: 'scoreboard_technical_process',
+      match: { id: formData.processId },
+      changes: updateData,
+      extras: [
+        {
+          label: 'downtime',
+          run: () =>
+            downtimeFlag.value === 1
+              ? supabase
+                  .from('technical_downtime')
+                  .insert([{ downtime: downtimeValue.value, process_id: formData.processId, remark: remark.value }])
+              : null
+        },
+        {
+          label: 'released documents',
+          run: () =>
+            releasedDocuments.value?.length
+              ? supabase
+                  .from('released_document')
+                  .insert(releasedDocuments.value.map((name) => ({ name, scoreboard_id: formData.scoreboardId })))
+              : null
+        }
+      ]
+    })
     successMessage.value = "✅ DMS Released Successfully";
     isSuccess.value = true;
-
-    // --- Downtime Section ---
-    console.log("downtimeFlag.value:", downtimeFlag.value);
-    if (downtimeFlag.value === 1) {
-      console.log("Entering downtime insert block.");
-      console.log("downtimeValue.value:", downtimeValue.value);
-      console.log("remark.value:", remark.value);
-
-      const { error: insertError, data: insertedData } = await supabase
-        .from('technical_downtime')
-        .insert([{
-          downtime: downtimeValue.value,
-          process_id: formData.processId,
-          remark: remark.value
-        }])
-        .select(); // Add .select() to get the inserted data back
-
-      console.log("Insert technical_downtime response:", insertedData, insertError);
-      if (insertError) {
-        console.error("Supabase Downtime Insert Error:", insertError.message);
-        throw insertError;
-      }
-      const newInsertedId = insertedData[0]?.id;
-      console.log("New technical_downtime ID:", newInsertedId);
-      console.log("Downtime data inserted successfully.");
-    } else {
-      console.log("downtimeFlag.value is not 1. Skipping downtime insert.");
-    }
-
-    // --- Released Documents Section ---
-    console.log("Checking releasedDocuments array...");
-    if (!releasedDocuments.value || releasedDocuments.value.length === 0) {
-      console.log('The releasedDocuments array is null/undefined or empty. Skipping document insert.');
-    } else {
-      console.log("Start inserting for released documents.");
-      try {
-        console.log("Inside the try block for released documents insert.");
-        
-        if (releasedDocuments.value.length === 0) {
-            console.log('No documents to save in inner check. This should not be reached if outer check passed.');
-            return;
-        }
-        console.log("Scoreboard ID for the released Document:", formData.scoreboardId);
-        const dataToInsert = releasedDocuments.value.map(docName => ({
-            name: docName,
-            scoreboard_id: formData.scoreboardId, 
-        }));
-        console.log("Data to insert for released_document:", dataToInsert);
-
-        const { data: insertedDocs, error: docsInsertError } = await supabase
-            .from('released_document')
-            .insert(dataToInsert)
-            .select(); 
-
-        if (docsInsertError) {
-            console.error('Supabase Released Documents Insert Error:', docsInsertError.message);
-            throw docsInsertError;
-        }
-        console.log('Documents successfully inserted:', insertedDocs);
-      } catch (e) {
-          console.error('An unexpected error occurred during released documents insert:', e.message);
-          formErrorMessage.value = `Error saving documents: ${e.message}`;
-      }
-    }
-    isSuccess.value = true; 
-    console.log("--- handleFormSubmit finished successfully (or with handled errors) ---");
-
   } catch (err) {
     console.error("--- Caught an error in handleFormSubmit ---");
     console.error("Error details:", err);
     formErrorMessage.value = err.message || "Failed to submit the form due to an unknown error.";
+    validationError.value = formErrorMessage.value
     isSuccess.value = false; 
   }
-};
+});
 const routePage = async () => {
     router.push('/dashboard');
 }
@@ -424,7 +370,7 @@ const routePage = async () => {
           </v-alert>
           <v-btn 
             text="Release DMS" 
-            type="submit" 
+            type="submit" :loading="busy" :disabled="busy" 
             color="green-darken-4"
           >
           </v-btn>
