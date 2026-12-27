@@ -32,6 +32,13 @@ export const rowsOfDocumentsAssignedTo = (rows, userId) => {
   return rows.filter((r) => mine.has(r.scoreboard_id));
 };
 
+// Every row of the documents that have, or had, a row at one of these levels, whoever the owner is.
+export const rowsOfDocumentsAtLevels = (rows, levels) => {
+  const wanted = new Set(levels.map(normalize));
+  const found = new Set(rows.filter((r) => wanted.has(normalize(r.level))).map((r) => r.scoreboard_id));
+  return rows.filter((r) => found.has(r.scoreboard_id));
+};
+
 // scoreboard_id -> status of its latest row
 export const latestStatusByDocument = (rows) => {
   const latest = new Map();
@@ -67,7 +74,7 @@ export const fetchProcessRows = async (client, table) => {
   for (;;) {
     const { data, error } = await client
       .from(table)
-      .select('id, scoreboard_id, status, owner_id')
+      .select('id, scoreboard_id, status, owner_id, level')
       .order('id', { ascending: true })
       .range(rows.length, rows.length + 999);
     if (error) throw error;

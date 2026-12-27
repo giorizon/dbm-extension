@@ -153,7 +153,12 @@ onMounted(async () => {
 </script>
 <template>
  <v-card-text>
-    <DmsOverview title="My DMS Overview" :sources="['fad', 'technical']" mine class="mb-6" />
+    <DmsOverview
+      title="Secretary DMS Overview"
+      :sources="['fad', 'technical']"
+      :levels="['Secretary', 'Regional Director', 'Assistant Regional Director']"
+      class="mb-6"
+    />
 
     <v-row>
               <!-- Control Buttons -->
