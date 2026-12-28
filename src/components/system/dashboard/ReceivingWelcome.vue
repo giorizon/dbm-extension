@@ -1,4 +1,5 @@
 <script setup>
+import { useTableSearch } from '@/composables/useTableSearch';
 import { ref, computed, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import '@/assets/dashboard.css';
@@ -62,6 +63,11 @@ const acceptArchive = async () => {
 };
 
 onMounted(fetchArchiveRequests);
+
+// Search boxes
+const { search, filtered: filteredRequests } = useTableSearch(archiveRequests, [
+  'dms_reference_number', 'name', 'request_type', 'remarks',
+]);
 </script>
 
 <template>
@@ -75,7 +81,18 @@ onMounted(fetchArchiveRequests);
           <v-alert v-if="errorMessage" type="error" density="compact" class="mb-3">
             {{ errorMessage }}
           </v-alert>
-          <v-data-table :items="archiveRequests" :loading="loading" class="elevation-1">
+          <v-text-field
+            v-model="search"
+            label="Search"
+            prepend-inner-icon="mdi-magnify"
+            variant="outlined"
+            density="compact"
+            max-width="360"
+            class="mb-3"
+            clearable
+            hide-details
+          />
+          <v-data-table :items="filteredRequests" :loading="loading" class="elevation-1">
             <template v-slot:headers>
               <tr>
                 <th>DMS Reference Number</th>
@@ -106,7 +123,9 @@ onMounted(fetchArchiveRequests);
                 </td>
               </tr>
               <tr v-if="!items.length">
-                <td colspan="5" class="text-center">No pending requests.</td>
+                <td colspan="5" class="text-center">
+                  {{ search ? 'No matching transactions.' : 'No pending requests.' }}
+                </td>
               </tr>
             </template>
           </v-data-table>

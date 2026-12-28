@@ -1,4 +1,5 @@
 <script setup>
+import { useTableSearch } from '@/composables/useTableSearch';
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import {
@@ -150,6 +151,14 @@ onMounted(async () => {
   await fetchScoreboardData();
    await fetchUserPendingFad();
 });
+
+// Search boxes
+const { search: technicalSearch, filtered: technicalRows } = useTableSearch(scoreboardData, [
+  'dms_reference_number', 'date_received', 'name', 'agency_name',
+]);
+const { search: fadSearch, filtered: fadRows } = useTableSearch(PendingFadData, [
+  'dms_reference_number', 'report', 'date_received', 'report_source',
+]);
 </script>
 <template>
  <v-card-text>
@@ -175,48 +184,58 @@ onMounted(async () => {
                 <v-card>
                 <v-card-title>Pending DMS:</v-card-title>
                 <v-card-text>
-              <v-data-table :items="scoreboardData" class="elevation-1">
+              <v-text-field
+                v-model="technicalSearch"
+                label="Search"
+                prepend-inner-icon="mdi-magnify"
+                variant="outlined"
+                density="compact"
+                max-width="360"
+                class="mb-3"
+                clearable
+                hide-details
+              />
+              <v-data-table :items="technicalRows" class="elevation-1">
                 <template v-slot:headers>
                   <tr>
                     <th>DMS Reference Number</th>
                     <th>Date Received</th>
                     <th>Name</th>
                     <th>Agency</th>
-                    <th><b>Action</b></th>
-                    <th>Archive</th>
-                    <th>Delete</th>
+                    <th>Action</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
-                  <tr v-for="item in items" :key="item.dms_reference_number">
+                  <tr v-if="!items.length">
+                    <td colspan="5" class="text-center">
+                      {{ technicalSearch ? 'No matching transactions.' : 'No data available' }}
+                    </td>
+                  </tr>
+                  <tr v-for="item in items" :key="item.process_id">
                     <td>{{ item.dms_reference_number }}</td>
                     <td>{{ item.date_received }}</td>
                     <td>{{ item.name }}</td>
                     <td>{{ item.agency_name }}</td>
                    <td>
-                      <v-btn
-                        color="primary" 
-                        size="small" 
-                        class="me-2" 
-                        @click="goToAddScoreboard(item)"
-                      >
-                        Accept
-                      </v-btn>
-                   
-                    </td>
-                    <td>
-                      <ArchiveRequestButton
-                        :scoreboard-id="item.scoreboard_id"
-                        :dms-reference-number="item.dms_reference_number"
-                      />
-                    </td>
-                    <td>
-                      <ArchiveRequestButton
-                        type="Delete"
-                        :scoreboard-id="item.scoreboard_id"
-                        :dms-reference-number="item.dms_reference_number"
-                      />
-                    </td>
+                     <div class="d-flex align-center ga-2">
+                       <v-btn
+                         color="primary"
+                         size="small"
+                         @click="goToAddScoreboard(item)"
+                       >
+                         Accept
+                       </v-btn>
+                       <ArchiveRequestButton
+                         :scoreboard-id="item.scoreboard_id"
+                         :dms-reference-number="item.dms_reference_number"
+                       />
+                       <ArchiveRequestButton
+                         type="Delete"
+                         :scoreboard-id="item.scoreboard_id"
+                         :dms-reference-number="item.dms_reference_number"
+                       />
+                     </div>
+                   </td>
                   </tr>
                 </template>
               </v-data-table>
@@ -235,7 +254,18 @@ onMounted(async () => {
                 <v-card>
                 <v-card-title>PENDING FAD DMS:</v-card-title>
                 <v-card-text>
-              <v-data-table :items="PendingFadData" class="elevation-1">
+              <v-text-field
+                v-model="fadSearch"
+                label="Search"
+                prepend-inner-icon="mdi-magnify"
+                variant="outlined"
+                density="compact"
+                max-width="360"
+                class="mb-3"
+                clearable
+                hide-details
+              />
+              <v-data-table :items="fadRows" class="elevation-1">
                     <template v-slot:headers>
                       <tr>
                         <th>DMS Reference Number</th>
@@ -248,7 +278,12 @@ onMounted(async () => {
 
                     <template v-slot:body="{ items }">
                      
-                      <tr v-for="item in items" :key="item.dms_reference_number">
+                      <tr v-if="!items.length">
+                        <td colspan="5" class="text-center">
+                          {{ fadSearch ? 'No matching transactions.' : 'No data available' }}
+                        </td>
+                      </tr>
+                      <tr v-for="item in items" :key="item.process_id">
                         <td>{{ item.dms_reference_number }}</td>
                         <td>{{ item.report }}</td>
                         <td>{{ item.date_received }}</td>

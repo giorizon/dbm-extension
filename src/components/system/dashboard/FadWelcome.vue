@@ -1,4 +1,5 @@
 <script setup>
+import { useTableSearch } from '@/composables/useTableSearch';
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase'
 import {
@@ -251,6 +252,10 @@ onMounted(async () => {
   await fetchUserPendingFad();
 });
 
+// Search boxes
+const { search, filtered: filteredRows } = useTableSearch(PendingFadData, [
+  'dms_reference_number', 'report', 'date_received', 'report_source',
+]);
 </script>
 <template>
  <v-card-text>
@@ -266,7 +271,18 @@ onMounted(async () => {
               <v-card>
                 <v-card-title>Pending Processes:</v-card-title>
                 <v-card-text>
-                  <v-data-table :items="PendingFadData" class="elevation-1">
+                  <v-text-field
+                    v-model="search"
+                    label="Search"
+                    prepend-inner-icon="mdi-magnify"
+                    variant="outlined"
+                    density="compact"
+                    max-width="360"
+                    class="mb-3"
+                    clearable
+                    hide-details
+                  />
+                  <v-data-table :items="filteredRows" class="elevation-1">
                     <template v-slot:headers>
                       <tr>
                         <th>DMS Reference Number</th>
@@ -279,7 +295,12 @@ onMounted(async () => {
 
                     <template v-slot:body="{ items }">
                      
-                      <tr v-for="item in items" :key="item.dms_reference_number">
+                      <tr v-if="!items.length">
+                        <td colspan="5" class="text-center">
+                          {{ search ? 'No matching transactions.' : 'No data available' }}
+                        </td>
+                      </tr>
+                      <tr v-for="item in items" :key="item.process_id">
                         <td>{{ item.dms_reference_number }}</td>
                         <td>{{ item.report }}</td>
                         <td>{{ item.date_received }}</td>

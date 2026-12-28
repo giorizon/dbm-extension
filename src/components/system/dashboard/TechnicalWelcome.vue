@@ -1,4 +1,5 @@
 <script setup>
+import { useTableSearch } from '@/composables/useTableSearch';
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase'
 //import supabase from './supabase';  // Ensure Supabase is properly configured
@@ -102,9 +103,7 @@ const headers = ref([
   { title: 'DMS Reference Number', value: 'dms_reference_number' },
   { title: 'Date Received', value: 'date_received' },
   { title: 'Agency Name', value: 'agency_name' },  // ✅ Corrected ordering
-  { title: 'Status', value: 'status' },
-  { title: 'Archive', key: 'archive', sortable: false },
-  { title: 'Delete', key: 'delete', sortable: false }
+  { title: 'Action', key: 'actions', sortable: false }
 ]);
 console.log(scoreboardData.value);
 import { useRouter } from 'vue-router';
@@ -133,6 +132,10 @@ onMounted(async () => {
   await fetchScoreboardData();
 });
 
+// Search boxes
+const { search, filtered: filteredRows } = useTableSearch(scoreboardData, [
+  'dms_reference_number', (row) => formatDate2(row.date_received), 'agency_name',
+]);
 </script>
 <template>
  <v-card-text>
@@ -144,37 +147,43 @@ onMounted(async () => {
                 <v-card>
                 <v-card-title>📊 Scoreboard Receiving Data</v-card-title>
                 <v-card-text>
+                  <v-text-field
+                    v-model="search"
+                    label="Search"
+                    prepend-inner-icon="mdi-magnify"
+                    variant="outlined"
+                    density="compact"
+                    max-width="360"
+                    class="mb-3"
+                    clearable
+                    hide-details
+                  />
                   <v-data-table
-                  :items="scoreboardData"
+                  :items="filteredRows"
+                  :no-data-text="search ? 'No matching transactions.' : 'No data available'"
                   :headers="headers"
                   :items-per-page="10"
                   :loading="loading"
-                  item-value="dms_reference_number"
+                  item-value="process_id"
                   class="elevation-1"
                 >
-                  <template v-slot:item.status="{ item }">
-                    <v-btn 
-                      color="primary" 
-                      size="small" 
-                      @click="goToAddScoreboard(item)"
-                    >
-                      Process
-                    </v-btn>
+                  <template v-slot:item.actions="{ item }">
+                    <div class="d-flex align-center ga-2">
+                      <v-btn color="primary" size="small" @click="goToAddScoreboard(item)">
+                        Process
+                      </v-btn>
+                      <ArchiveRequestButton
+                        :scoreboard-id="item.scoreboard_id"
+                        :dms-reference-number="item.dms_reference_number"
+                      />
+                      <ArchiveRequestButton
+                        type="Delete"
+                        :scoreboard-id="item.scoreboard_id"
+                        :dms-reference-number="item.dms_reference_number"
+                      />
+                    </div>
                   </template>
-                  <template v-slot:item.archive="{ item }">
-                    <ArchiveRequestButton
-                      :scoreboard-id="item.scoreboard_id"
-                      :dms-reference-number="item.dms_reference_number"
-                    />
-                  </template>
-                  <template v-slot:item.delete="{ item }">
-                    <ArchiveRequestButton
-                      type="Delete"
-                      :scoreboard-id="item.scoreboard_id"
-                      :dms-reference-number="item.dms_reference_number"
-                    />
-                  </template>
-                   <template #[`item.date_received`]="{ item }">
+                  <template #[`item.date_received`]="{ item }">
                     {{ formatDate2(item.date_received) }}
                   </template>
                 </v-data-table>

@@ -1,4 +1,5 @@
 <script setup>
+import { useTableSearch } from '@/composables/useTableSearch';
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import '@/assets/dashboard.css';
@@ -395,6 +396,14 @@ onMounted(async () => {
 
 // Track which row is currently visible
 const activeRow = ref('row1') // default to row 1
+
+// Search boxes
+const { search: technicalSearch, filtered: technicalRows } = useTableSearch(scoreboardData, [
+  'dms_reference_number', 'date_received', 'name', 'agency_name',
+]);
+const { search: fadSearch, filtered: fadRows } = useTableSearch(releasedFAD, [
+  'dms_reference_number', 'date_received', 'name', 'type_of_transaction', 'dms_title',
+]);
 </script>
 
 <template>
@@ -417,7 +426,18 @@ const activeRow = ref('row1') // default to row 1
                 <v-card>
                 <v-card-title>Pending Technical DMS:</v-card-title>
                 <v-card-text>
-                  <v-data-table :items="scoreboardData" class="elevation-1">
+                  <v-text-field
+                    v-model="technicalSearch"
+                    label="Search"
+                    prepend-inner-icon="mdi-magnify"
+                    variant="outlined"
+                    density="compact"
+                    max-width="360"
+                    class="mb-3"
+                    clearable
+                    hide-details
+                  />
+                  <v-data-table :items="technicalRows" class="elevation-1">
                 <template v-slot:headers>
                   <tr>
                     <th>DMS Reference Number</th>
@@ -425,40 +445,40 @@ const activeRow = ref('row1') // default to row 1
                     <th>Name</th>
                     <th>Agency</th>
                     <th>Action</th>
-                    <th><b>Return for Review</b></th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
-                  <tr v-for="item in items" :key="item.dms_reference_number">
+                  <tr v-if="!items.length">
+                    <td colspan="5" class="text-center">
+                      {{ technicalSearch ? 'No matching transactions.' : 'No data available' }}
+                    </td>
+                  </tr>
+                  <tr v-for="item in items" :key="item.process_id">
                     <td>{{ item.dms_reference_number }}</td>
                     <td>{{ item.date_received }}</td>
                     <td>{{ item.name }}</td>
                     <td>{{ item.agency_name }}</td>
                     <td>
-                      <v-btn 
-                        color="primary" 
-                        size="small" 
-                        class="me-2" 
-                        @click="goToAddScoreboard(item)"
-                      >
-                        Accept
-                      </v-btn>
-                      </td>
-                      <td>
-                      <v-select
-                        :items="[
-                          { label: 'To Individual', action: 'individual' },
-                          { label: 'To Senior BMS', action: 'senior' },
-                          { label: 'To Supervising BMS', action: 'supervising' }
-                        ]"
-                        label="Select Level"
-                        item-title="label"
-                        item-value="action"
-                        variant="outlined"
-                        density="compact"
-                        hide-details
-                        @update:modelValue="handleAction($event, item)"
-                      />
+                      <div class="d-flex align-center ga-2 py-1">
+                        <v-btn color="primary" size="small" @click="goToAddScoreboard(item)">
+                          Accept
+                        </v-btn>
+                        <v-select
+                          :items="[
+                            { label: 'To Individual', action: 'individual' },
+                            { label: 'To Senior BMS', action: 'senior' },
+                            { label: 'To Supervising BMS', action: 'supervising' }
+                          ]"
+                          label="Return for Review"
+                          item-title="label"
+                          item-value="action"
+                          variant="outlined"
+                          density="compact"
+                          min-width="220"
+                          hide-details
+                          @update:modelValue="handleAction($event, item)"
+                        />
+                      </div>
                     </td>
                   </tr>
                 </template>
@@ -522,7 +542,18 @@ const activeRow = ref('row1') // default to row 1
                 <v-card>
                 <v-card-title>PENDING FAD DMS:</v-card-title>
                 <v-card-text>
-                  <v-data-table :items="releasedFAD" class="elevation-1">
+                  <v-text-field
+                    v-model="fadSearch"
+                    label="Search"
+                    prepend-inner-icon="mdi-magnify"
+                    variant="outlined"
+                    density="compact"
+                    max-width="360"
+                    class="mb-3"
+                    clearable
+                    hide-details
+                  />
+                  <v-data-table :items="fadRows" class="elevation-1">
                 <template v-slot:headers>
                   <tr>
                     <th>DMS Reference Number</th>
@@ -534,6 +565,11 @@ const activeRow = ref('row1') // default to row 1
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
+                  <tr v-if="!items.length">
+                    <td colspan="6" class="text-center">
+                      {{ fadSearch ? 'No matching transactions.' : 'No data available' }}
+                    </td>
+                  </tr>
                   <tr v-for="item in items" :key="item.scoreboard_id">
                     <td>{{ item.dms_reference_number }}</td>
                     <td>{{ item.date_received }}</td>

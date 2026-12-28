@@ -1,4 +1,5 @@
 <script setup>
+import { useTableSearch } from '@/composables/useTableSearch';
 import { ref, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import '@/assets/dashboard.css';
@@ -116,6 +117,10 @@ onMounted(async () => {
   await fetchScoreboardData();
 });
 
+// Search boxes
+const { search, filtered: filteredRows } = useTableSearch(scoreboardData, [
+  'dms_reference_number', 'date_received', 'name', 'agency_name',
+]);
 </script>
 <template>
  <v-card-text>
@@ -127,7 +132,18 @@ onMounted(async () => {
                 <v-card>
                 <v-card-title>Pending DMS:</v-card-title>
                 <v-card-text>
-                  <v-data-table :items="scoreboardData" class="elevation-1">
+                  <v-text-field
+                    v-model="search"
+                    label="Search"
+                    prepend-inner-icon="mdi-magnify"
+                    variant="outlined"
+                    density="compact"
+                    max-width="360"
+                    class="mb-3"
+                    clearable
+                    hide-details
+                  />
+                  <v-data-table :items="filteredRows" class="elevation-1">
                 <template v-slot:headers>
                   <tr>
                     <th>DMS Reference Number</th>
@@ -135,38 +151,38 @@ onMounted(async () => {
                     <th>Name</th>
                     <th>Agency</th>
                     <th>Action</th>
-                    <th>Archive</th>
-                    <th>Delete</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
-                  <tr v-for="item in items" :key="item.dms_reference_number">
+                  <tr v-if="!items.length">
+                    <td colspan="5" class="text-center">
+                      {{ search ? 'No matching transactions.' : 'No data available' }}
+                    </td>
+                  </tr>
+                  <tr v-for="item in items" :key="item.process_id">
                     <td>{{ item.dms_reference_number }}</td>
                     <td>{{ item.date_received }}</td>
                     <td>{{ item.name }}</td>
                     <td>{{ item.agency_name }}</td>
                     <td>
-                      <v-btn 
-                        color="primary" 
-                        size="small" 
-                        class="me-2" 
-                        @click="goToAddScoreboard(item)"
-                      >
-                        Accept
-                      </v-btn>
-                      </td>
-                    <td>
-                      <ArchiveRequestButton
-                        :scoreboard-id="item.scoreboard_id"
-                        :dms-reference-number="item.dms_reference_number"
-                      />
-                    </td>
-                    <td>
-                      <ArchiveRequestButton
-                        type="Delete"
-                        :scoreboard-id="item.scoreboard_id"
-                        :dms-reference-number="item.dms_reference_number"
-                      />
+                      <div class="d-flex align-center ga-2">
+                        <v-btn
+                          color="primary"
+                          size="small"
+                          @click="goToAddScoreboard(item)"
+                        >
+                          Accept
+                        </v-btn>
+                        <ArchiveRequestButton
+                          :scoreboard-id="item.scoreboard_id"
+                          :dms-reference-number="item.dms_reference_number"
+                        />
+                        <ArchiveRequestButton
+                          type="Delete"
+                          :scoreboard-id="item.scoreboard_id"
+                          :dms-reference-number="item.dms_reference_number"
+                        />
+                      </div>
                     </td>
                   </tr>
                 </template>
