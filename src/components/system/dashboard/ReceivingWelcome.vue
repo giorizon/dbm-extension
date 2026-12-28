@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import supabase from '@/components/system/accomplishments/scoreboard/supabase';
 import '@/assets/dashboard.css';
 import DmsOverview from '@/components/common/DmsOverview.vue';
@@ -11,6 +11,8 @@ const showConfirm = ref(false);
 const isAccepting = ref(false);
 const errorMessage = ref('');
 const showSuccess = ref(false);
+const successText = ref('');
+const isDelete = computed(() => selectedRequest.value?.request_type === 'Delete');
 const overview = ref(null);
 
 const fetchArchiveRequests = async () => {
@@ -22,7 +24,7 @@ const fetchArchiveRequests = async () => {
   loading.value = false;
 
   if (error) {
-    console.error('Error fetching archive requests:', error);
+    console.error('Error fetching requests:', error);
     errorMessage.value = error.message;
     return;
   }
@@ -35,7 +37,7 @@ const askToAccept = (item) => {
   showConfirm.value = true;
 };
 
-// Marks the document as Archived and the request as Accepted
+// Archives or permanently deletes the document, and marks the request as Accepted
 const acceptArchive = async () => {
   if (isAccepting.value) return;
   isAccepting.value = true;
@@ -48,12 +50,13 @@ const acceptArchive = async () => {
   showConfirm.value = false;
 
   if (!error) {
+    successText.value = isDelete.value ? 'DMS permanently deleted.' : 'DMS archived.';
     showSuccess.value = true;
-    overview.value?.reload(); // the document moved to Archived
+    overview.value?.reload(); // the counts changed
   }
   await fetchArchiveRequests();
   if (error) {
-    console.error('Error accepting archive request:', error);
+    console.error('Error accepting request:', error);
     errorMessage.value = error.message;
   }
 };
@@ -67,7 +70,7 @@ onMounted(fetchArchiveRequests);
       <DmsOverview ref="overview" class="mb-6" />
 
       <v-card>
-        <v-card-title><b>Archive Requests</b></v-card-title>
+        <v-card-title><b>Archive and Delete Requests</b></v-card-title>
         <v-card-text>
           <v-alert v-if="errorMessage" type="error" density="compact" class="mb-3">
             {{ errorMessage }}
@@ -77,6 +80,7 @@ onMounted(fetchArchiveRequests);
               <tr>
                 <th>DMS Reference Number</th>
                 <th>Requestor Name</th>
+                <th>Request</th>
                 <th>Remark</th>
                 <th>Action</th>
               </tr>
@@ -85,6 +89,15 @@ onMounted(fetchArchiveRequests);
               <tr v-for="item in items" :key="item.request_id">
                 <td>{{ item.dms_reference_number }}</td>
                 <td>{{ item.name }}</td>
+                <td>
+                  <v-chip
+                    size="small"
+                    variant="tonal"
+                    :color="item.request_type === 'Delete' ? 'red-darken-4' : 'orange-darken-3'"
+                  >
+                    {{ item.request_type }}
+                  </v-chip>
+                </td>
                 <td>{{ item.remarks }}</td>
                 <td>
                   <v-btn color="primary" size="small" @click="askToAccept(item)">
@@ -93,7 +106,7 @@ onMounted(fetchArchiveRequests);
                 </td>
               </tr>
               <tr v-if="!items.length">
-                <td colspan="4" class="text-center">No pending archive requests.</td>
+                <td colspan="5" class="text-center">No pending requests.</td>
               </tr>
             </template>
           </v-data-table>
@@ -104,12 +117,23 @@ onMounted(fetchArchiveRequests);
     <v-dialog v-model="showConfirm" max-width="420" persistent>
       <v-card title="Notification" prepend-icon="mdi-alert">
         <v-card-text>
-          Are you sure you want to archive DMS {{ selectedRequest?.dms_reference_number }}?
+          <template v-if="isDelete">
+            Permanently delete DMS <b>{{ selectedRequest?.dms_reference_number }}</b> and its whole history?
+            This cannot be undone.
+          </template>
+          <template v-else>
+            Are you sure you want to archive DMS {{ selectedRequest?.dms_reference_number }}?
+          </template>
         </v-card-text>
         <v-card-actions>
           <v-spacer />
           <v-btn variant="plain" :disabled="isAccepting" @click="showConfirm = false">No</v-btn>
-          <v-btn color="primary" variant="elevated" :loading="isAccepting" @click="acceptArchive">
+          <v-btn
+            :color="isDelete ? 'red-darken-4' : 'primary'"
+            variant="elevated"
+            :loading="isAccepting"
+            @click="acceptArchive"
+          >
             Yes
           </v-btn>
         </v-card-actions>
@@ -117,7 +141,7 @@ onMounted(fetchArchiveRequests);
     </v-dialog>
 
     <v-snackbar v-model="showSuccess" color="success" timeout="3000">
-      DMS archived.
+      {{ successText }}
     </v-snackbar>
   </v-card-text>
 </template>

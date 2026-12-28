@@ -103,7 +103,8 @@ const headers = ref([
   { title: 'Date Received', value: 'date_received' },
   { title: 'Agency Name', value: 'agency_name' },  // ✅ Corrected ordering
   { title: 'Status', value: 'status' },
-  { title: 'Archive', key: 'archive', sortable: false }
+  { title: 'Archive', key: 'archive', sortable: false },
+  { title: 'Delete', key: 'delete', sortable: false }
 ]);
 console.log(scoreboardData.value);
 import { useRouter } from 'vue-router';
@@ -162,6 +163,13 @@ onMounted(async () => {
                   </template>
                   <template v-slot:item.archive="{ item }">
                     <ArchiveRequestButton
+                      :scoreboard-id="item.scoreboard_id"
+                      :dms-reference-number="item.dms_reference_number"
+                    />
+                  </template>
+                  <template v-slot:item.delete="{ item }">
+                    <ArchiveRequestButton
+                      type="Delete"
                       :scoreboard-id="item.scoreboard_id"
                       :dms-reference-number="item.dms_reference_number"
                     />

@@ -184,6 +184,7 @@ onMounted(async () => {
                     <th>Agency</th>
                     <th><b>Action</b></th>
                     <th>Archive</th>
+                    <th>Delete</th>
                   </tr>
                 </template>
                 <template v-slot:body="{ items }">
@@ -205,6 +206,13 @@ onMounted(async () => {
                     </td>
                     <td>
                       <ArchiveRequestButton
+                        :scoreboard-id="item.scoreboard_id"
+                        :dms-reference-number="item.dms_reference_number"
+                      />
+                    </td>
+                    <td>
+                      <ArchiveRequestButton
+                        type="Delete"
                         :scoreboard-id="item.scoreboard_id"
                         :dms-reference-number="item.dms_reference_number"
                       />
