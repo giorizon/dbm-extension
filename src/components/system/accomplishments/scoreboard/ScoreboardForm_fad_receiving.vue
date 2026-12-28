@@ -19,9 +19,10 @@ const processOwners = ref([]);
 const user = ref(null);
 const service_others = ref(null); 
 const othersFlag = ref(false);
-const dialogFAD = ref(false);
-const dialogFAD2 = ref(false);
-const dmsRemark = ref('');
+// Support Services can only be given to these positions, whatever the sub unit
+const SUPPORT_SERVICES_ID = 4;
+const SUPPORT_SERVICES_POSITIONS = ['SAO', 'CAO', 'SAO_test', 'CAO_test'];
+const isSupportServices = () => Number(formData.value.particulars.transactionID) === SUPPORT_SERVICES_ID;
 const fetchUser = async () => {
   const { data, error } = await supabase.auth.getUser();
   if (error) {
@@ -87,28 +88,34 @@ const subtypeList = ref([]);  // For Subtypes
 const supportservicesitems = ref([]);
 //fetch process owner
 const fetchProcessOwners = async () => {
-  let subunitID = formData.value.particulars.agencyID;
-  console.log("Selected FAD Sub Units:", subunitID);
+  const subunitID = formData.value.particulars.agencyID;
+  const supportServices = isSupportServices();
+  if (!supportServices && !subunitID) {
+    processOwners.value = [];
+    return;
+  }
   try {
-    const { data, error } = await supabase
-      .from('view_fad_process_owner')
-      .select('*')
-      .eq('sub_unit_id',subunitID )
-    console.log('Fetched process owner data:', data);
+    const query = supabase.from('view_fad_process_owner').select('*');
+    const { data, error } = await (supportServices
+      ? query.in('pos', SUPPORT_SERVICES_POSITIONS)
+      : query.eq('sub_unit_id', subunitID));
     if (error) {
       console.error('Error fetching process owners:', error);
       return;
     }
+    // Ignore a slow reply if the selection has changed in the meantime
+    if (supportServices !== isSupportServices() || subunitID !== formData.value.particulars.agencyID) return;
 
-    processOwners.value = data.map(user => {
-      console.log('user_id:', user.user_id); // 👈 Logs the UUID
-      return {
-        id: user.id,
-        name: `${user.pos} - ${user.firstname} ${user.lastname}`.trim()
-      };
-    });
+    // The view has one row per sub unit, so list each person once
+    const owners = new Map(
+      data.map(owner => [owner.id, { id: owner.id, name: `${owner.pos} - ${owner.firstname} ${owner.lastname}`.trim() }])
+    );
+    processOwners.value = [...owners.values()];
 
-    console.log('🏷️ Owner ID:', user.value.id);
+    // Drop a selected owner who is not allowed any more
+    if (!owners.has(formData.value.particulars.staffID)) {
+      formData.value.particulars.staffID = null;
+    }
   } catch (err) {
     console.error('Unexpected error fetching process owners:', err);
   }
@@ -230,7 +237,10 @@ watch(
     }
   }
 );
-watch(() => formData.value.particulars.agencyID, fetchProcessOwners);
+watch(
+  [() => formData.value.particulars.agencyID, () => formData.value.particulars.transactionID],
+  fetchProcessOwners
+);
 
 const display_others = async () => {
  
@@ -300,9 +310,14 @@ function reloadPage() {
   window.location.reload();
 }
 
-const submitScoreboard = once(async (val) => {
-   dmsRemark.value = val;
+const submitScoreboard = once(async () => {
   try {
+    const ownerId = formData.value.particulars.staffID;
+    if (!ownerId || (isSupportServices() && !processOwners.value.some(owner => owner.id === ownerId))) {
+      alert('Please select a process owner.');
+      return;
+    }
+
     // Format received datetime
     const receivedDatePart = format(new Date(formData.value.dateReceivedRecordSection), "yyyy-MM-dd");
     const receivedTimePart = selectedTime.value.includes(":") ? selectedTime.value : `${selectedTime.value}:00`;
@@ -333,7 +348,7 @@ const submitScoreboard = once(async (val) => {
           receiver_id: user.value?.id,
           dms_reference_number: formData.value.dmsReferenceNumber,
           dms_title: formData.value.dmsTitle,
-          remark: dmsRemark.value,
+          remark: 'Pending',
           dms_remark: formData.value.remark,
           type_id: formData.value.particulars.transactionID,
           subtype_id: formData.value.particulars.subTypeID,
@@ -351,7 +366,6 @@ const submitScoreboard = once(async (val) => {
 
     const insertedScoreboardID = fadInsertData?.id;
     //Insert function for the scoreboard_fad_process table
-   if(dmsRemark.value==='Pending'){
     const { error: fadprocessInsertError } = await supabase
         .from('scoreboard_fad_process')
         .insert([
@@ -477,8 +491,6 @@ const submitScoreboard = once(async (val) => {
 
       console.log("✅ Data saved in external_internal_received");
     }
-   }  
-    //end-if not for approval
      successDialog.value = true;
       router.push('/add-scoreboard-fad');
   } catch (e) {
@@ -679,8 +691,7 @@ const fadSubUnits = ref([]);
         </v-row>
         <v-row dense>
           <v-spacer></v-spacer>
-          <v-btn color="primary"  @click="dialogFAD = true">Submit FAD Scoreboard</v-btn>
-          <!--@click="submitScoreboard"-->
+          <v-btn color="primary" @click="submitScoreboard" :loading="busy" :disabled="busy">Forward DMS</v-btn>
         </v-row>
       </v-form>
        <v-dialog v-model="successDialog" width="400">
@@ -706,62 +717,4 @@ const fadSubUnits = ref([]);
       />
     </v-card-text>
   </v-card>
-<!-- Add Dialog -->
-  <v-dialog v-model="dialogFAD" max-width="500px">
-      <v-card 
-          title="Process Routing Setup"
-          class ="pt-3"
-          subtitle="Set CAO/SAO approval">
-          <v-container class="d-flex justify-center ">
-          <v-row justify="center" dense style="max-width: 500px;">
-            <v-col cols="6">
-             <v-btn color="blue-darken-4" block @click="dialogFAD = false; dialogFAD2 = true">
-              For approval of SAO/CAO
-            </v-btn>
-            </v-col>
-            <v-col cols="6">
-              <v-btn class="mb-6" color="red-darken-4" block @click="submitScoreboard('Pending')" :loading="busy" :disabled="busy">
-                Forward DMS
-              </v-btn>  
-            </v-col>
-          </v-row>
-        </v-container>
-        <v-divider></v-divider>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn class="mr-5 my-2" text="Close" variant="plain" prepend-icon="mdi-close" @click="dialogFAD = false"></v-btn>
-        </v-card-actions>
-      </v-card>
-     </v-dialog>
-     <v-dialog v-model="dialogFAD2" max-width="500px">
-      <v-card 
-          title="For Approval"
-          class ="pt-3"
-          subtitle="Select approval authority">
-          <v-container class="d-flex justify-center ">
-          <v-row justify="center" dense style="max-width: 500px;">
-            <v-col cols="4">
-              <v-btn color="blue-darken-1" block @click="submitScoreboard('Approval_Needed_CAO')" :loading="busy" :disabled="busy">
-                CAO
-              </v-btn>
-            </v-col>
-            <v-col cols="4">
-              <v-btn class="mb-6" color="blue-darken-2" block @click="submitScoreboard('Approval_Needed_SAO')" :loading="busy" :disabled="busy">
-                SAO
-              </v-btn>  
-            </v-col>
-            <v-col cols="4">
-              <v-btn class="mb-6" color="blue-darken-3" block @click="submitScoreboard('Approval_Needed')" :loading="busy" :disabled="busy">
-                CAO or SAO
-              </v-btn>  
-            </v-col>
-          </v-row>
-        </v-container>
-        <v-divider></v-divider>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn class="mr-5 my-2" text="Close" variant="plain" prepend-icon="mdi-close" @click="dialogFAD2 = false"></v-btn>
-        </v-card-actions>
-      </v-card>
-     </v-dialog> 
 </template>

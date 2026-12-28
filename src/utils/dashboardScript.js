@@ -88,41 +88,6 @@ export const fetchPendingFadSecretary = async () => {
     return [];
   } 
 };
-export const approvalHeaders = [
-  { title: 'DMS Ref No.', key: 'dms_reference_number' },
-  { title: 'DMS Title', key: 'dms_title' },
-  { title: 'Date Received', key: 'date_received' },
-  { title: 'Actions', key: 'actions', sortable: false }
-]
-
-// 2. Export fetch function (returns data array directly)
-export const fetchApprovalList = async (position) => {
-  try {
-    // Determine which remarks are allowed based on the user position
-    let allowedRemarks = ['Approval_Needed', 'Approval_Needed_CAO', 'Approval_Needed_SAO'] // Default/Fallback
-
-    if (position === 'CAO' || position === 'CAO_test') {
-      allowedRemarks = ['Approval_Needed', 'Approval_Needed_CAO']
-    } else if (position === 'SAO' || position === 'SAO_test') {
-      allowedRemarks = ['Approval_Needed', 'Approval_Needed_SAO']
-    }
-
-    const { data, error } = await supabase
-      .from('scoreboard_receiving_fad')
-      .select('*')
-      .in('remark', allowedRemarks)
-
-    if (error) {
-      console.error('Error fetching approval list:', error)
-      return []
-    }
-
-    return data || []
-  } catch (err) {
-    console.error('Unexpected error fetching approval list:', err)
-    return []
-  }
-}
 export const fetchUserPosition = async (userUUID) => {
   try {
     const { data, error } = await supabase
@@ -154,41 +119,3 @@ export const fetchUserPosition = async (userUUID) => {
     return null;
   } 
 };
-
-// First step of an approved FAD document
-export const insertFadProcess = async (rowData) => {
-  // A process row may already exist if an earlier approval was interrupted
-  const existing = await supabase.from('scoreboard_fad_process').select('id').eq('scoreboard_id', rowData.id).limit(1);
-  if (existing.error || existing.data.length) return existing;
-
-  return supabase.from('scoreboard_fad_process').insert([
-    {
-      scoreboard_id: rowData.id,
-      status: 'Pending',
-      sub_unit_id: rowData.sub_unit_id,
-      owner_id: rowData.owner_id,
-      date_received: rowData.date_forwarded,
-      from_id: rowData.receiver_id,
-      remark: rowData.dms_remark
-    }
-  ]);
-};
-
-// Category record that goes with the transaction type
-export const insertFadCategory = async (rowData) => {
-  const [table, values] = {
-    1: ['citizen_charter_received', { cc_id: rowData.subtype_id }],
-    2: ['internal_report_received', { internal_id: rowData.subtype_id }],
-    3: ['external_report_received', { external_id: rowData.subtype_id }],
-    4: ['scoreboard_support_services', { item_id: rowData.subtype_id, others: rowData.ss_others || null }],
-    5: ['external_internal_received', { ei_id: rowData.subtype_id }],
-    6: ['administrative_commitment_received', { ac_id: rowData.subtype_id }]
-  }[rowData.type_id] ?? [];
-  if (!table) return null;
-
-  const existing = await supabase.from(table).select('scoreboard_id').eq('scoreboard_id', rowData.id).limit(1);
-  if (existing.error || existing.data.length) return existing;
-  return supabase.from(table).insert([{ scoreboard_id: rowData.id, ...values }]);
-};
-
-
